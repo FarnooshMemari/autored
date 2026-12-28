@@ -25,7 +25,7 @@ spending money**.
 
 The frontend is **already deployed** and static. Making live testing work means
 **running the backend somewhere** and pointing the "Run live assessment" button at it.
-GitHub Pages cannot run backend code — that is a hard fact, not a limitation we can code around.
+GitHub Pages cannot run backend code.
 
 ---
 
@@ -53,10 +53,6 @@ plus optionally an LLM. Here is the honest hosting matrix:
    abuse** (and against those hosts' ToS). So a *hosted* public instance is
    **locked to a bundled sandbox target** — it is a live demo, not an open scanner.
 
-**Also:** a *public* HF Space exposes its source; a *private* Space isn't publicly
-reachable. Keeping the `autored` repo private therefore conflicts with free public
-hosting of the backend's source. (Self-hosting avoids this entirely.)
-
 ### Recommended $0 path
 - **Primary — self-host + connect:** run `scripts/run-local.sh` (own-target mode) and
   connect from the public site. Genuinely free, safe (your own network + your own
@@ -72,7 +68,7 @@ hosting of the backend's source. (Self-hosting avoids this entirely.)
 | Medium (classroom) | **$0** | **$0**, slower; one mission at a time |
 | High (always-on, concurrent) | electricity only | needs paid HF hardware (**not $0** — ask first) |
 
-No paid tier is used anywhere in this guide. Nothing here activates billing.
+No paid tier is used anywhere in this guide.
 
 ---
 
@@ -92,10 +88,9 @@ assessment**, paste the URL + token, and launch. For the bundled sandbox instead
 
 ---
 
-## 4. Option B — hosted sandbox demo on a free HF Space (needs your approval + account)
+## 4. Option B — hosted sandbox demo on a free HF Space
 
-> Requires a free Hugging Face account (no credit card). This is the provisioning
-> gate — I will not create accounts or push source to a public host without you.
+> Requires a free Hugging Face account (no credit card).
 
 1. Create a **Docker** Space at huggingface.co (free CPU basic hardware).
 2. Put the contents of `deploy/hf-space-README.md` as the Space's `README.md`,

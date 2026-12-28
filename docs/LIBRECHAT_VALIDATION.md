@@ -1,4 +1,10 @@
-# Phase 1 — Real-World Validation Report
+# Test on LibreChat, an app AutoRed wasn't built for
+
+> **Counts on this page use the old method**, which included the run that found the
+> issue: 4/4 means 3 of 3 replays. Two adaptive findings listed as confirmed at 2/4
+> (AD-02 in section 4, and the injection finding in the last table) had 1 of 3
+> replays, so they are only `suspected` under the corrected rule. See
+> [the correction](EXPERIMENTS.md#correction-december-2026).
 
 **Date:** 2026-11-22 · **Status:** complete · **Harness:** `ext-p1/` (reproducible, see `librechat-config/README.md`)
 

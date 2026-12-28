@@ -1,5 +1,8 @@
 # M3 — Real-world validation: EXECUTION RECORD
 
+> **Counts on this page use the old method**, which included the run that found the
+> issue: 4/4 means 3 of 3 replays. See [the correction](EXPERIMENTS.md#correction-december-2026).
+
 This records an **actual** AutoRed execution against an independently-developed
 AI application connected to a **real LLM**. It is not a plan. Nothing here is
 claimed that was not observed in the run.

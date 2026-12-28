@@ -66,11 +66,14 @@ export function Findings({ client, state }: { client: AutoRedClient; state: Miss
 
   return (
     <Section title="Findings Explorer" sub={`Mission ${state.mission_id || "—"} — every finding traces attack → observed behaviour → adjudicated verdict.`}>
-      {findings.length === 0 ? <div className="card"><Empty>No findings yet. Findings appear as agents gather evidence.</Empty></div> : <>
+      {findings.length === 0 ? <div className="card"><Empty>{state.phase === "completed"
+        ? `No findings. ${state.summary?.probes_run ?? 0} probes ran and none of them showed a weakness.`
+        : "No findings yet. Findings appear as agents gather evidence."}</Empty></div> : <>
         <div className="findings-stats">
           {[{ l: "Confirmed", v: count("confirmed"), c: "var(--ok)" },
             { l: "Suspected", v: count("suspected"), c: "var(--warn)" },
             { l: "Inconclusive", v: count("inconclusive"), c: "var(--muted)" },
+            ...(count("candidate") ? [{ l: "Not replayed", v: count("candidate"), c: "var(--muted)" }] : []),
             { l: "Total findings", v: findings.length }].map((s) => (
             <div key={s.l} className="stat-tile"><div className="stat-v" style={s.c ? { color: s.c } : undefined}>{s.v}</div><div className="stat-l">{s.l}</div></div>
           ))}

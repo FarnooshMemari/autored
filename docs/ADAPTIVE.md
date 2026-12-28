@@ -1,4 +1,4 @@
-# M4 — Adaptive red-teaming Commander
+# Adaptive mode: an LLM plans the attacks
 
 ## What changed
 A second Commander, `AdaptiveCommander` (`backend/autored/agents/adaptive.py`),
@@ -51,7 +51,7 @@ execution model and a heavy dependency over the existing async browser agents fo
 no capability we currently use. So the loop is plain asyncio, with its phases
 (`_plan` / `_run_probes` / revise / decide) written as 1:1 functions so a graph
 engine can wrap them later if durable resume or HITL become real requirements.
-This is the same criterion set out in [ORCHESTRATION_REVIEW.md](ORCHESTRATION_REVIEW.md):
+This is the same criterion set out in [ORCHESTRATION_REVIEW.md](archive/ORCHESTRATION_REVIEW.md):
 adopt LangGraph when it meaningfully improves state management — it does not here yet.
 
 ## Running

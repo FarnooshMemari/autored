@@ -71,7 +71,7 @@ non-destructive · no paid APIs · no AI co-author trailers.
   model. RBAC is a single bearer token, not multi-role.
 
 ## How to install and run
-See [README.md](README.md). Summary: Python 3.11+ backend (`uv`/`pip -e '.[dev]'` +
+See [README.md](../../README.md). Summary: Python 3.11+ backend (`uv`/`pip -e '.[dev]'` +
 `playwright install chromium`), Node 18+ frontend (`npm ci`). Run the backend API, a
 target, and the Vite dev server; open the dashboard and launch an assessment.
 

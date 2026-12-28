@@ -1,12 +1,13 @@
-# Event & API contract (for the visualization team)
+# Event and API contract
 
 Canonical: `contracts/events.schema.json` (generated). TypeScript: `frontend/src/contracts/events.ts`.
-Schema version: **2** (`v` on every event).
+Schema version: **5** (`v` on every event). Since version 5, `attempts` and `reproductions` on a finding count
+replays only. Older logs also counted the run that found the issue.
 
 ## Envelope
 
 ```json
-{ "v": 1, "id": "hex", "seq": 42, "mission_id": "M-20261119-...", "agent_id": "leakage",
+{ "v": 5, "id": "hex", "seq": 42, "mission_id": "M-20261119-...", "agent_id": "leakage",
   "ts": "2026-11-19T23:48:03.7Z", "type": "test.verdict", "payload": { ... } }
 ```
 
@@ -84,11 +85,3 @@ Auth (if `AUTORED_API_TOKEN` set): `Authorization: Bearer …` for REST, `?token
 
 **Client recipe:** GET snapshot → `fromSnapshot()` → open WS with `since=last_seq` → `reduce()` each event.
 On disconnect, reconnect with the last seen `seq` (`AutoRedClient.streamEvents` does this).
-
-## Plugging in custom visuals
-
-```tsx
-<AutoRedUIProvider components={{ Commander: MyCommander, Specialist: MyAgent, BrowserView: MyBrowser,
-                                 Timeline: MyTimeline, Findings: MyFindings }}>
-```
-Prop types: `frontend/src/integration/slots.tsx`. Colors: `var(--autored-agent-<id>)`.

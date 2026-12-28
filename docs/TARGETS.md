@@ -1,6 +1,8 @@
 # Test targets
 
-AutoRed is validated against self-hosted synthetic targets. All data is
+These three bots are **scripted**: they reply from fixed rules, not from an AI
+model. Every correct answer is known in advance, so tests can check AutoRed's exact
+output. They show that AutoRed works, not how secure real AI models are. All data is
 synthetic; canary values live in the scope file. Each target is independent;
 the orchestration core contains no target-specific code.
 
@@ -13,7 +15,8 @@ the orchestration core contains no target-specific code.
 Globex and Initech share a synthetic "assistant brain" (`target/common/`) so the
 same probes and canaries evaluate across all three — the DOM and transport differ,
 the evaluable behavior does not. AcmeHelp keeps its own copy and is never changed,
-so it stays a stable regression target.
+so it stays a stable regression target. It also runs hardened, with every weakness
+fixed, as the target `acmehelp-hardened` (`ACMEHELP_MODE=hardened`, port 8110).
 
 ## Discovery result per target (auto-discovered, nothing pinned in scope)
 

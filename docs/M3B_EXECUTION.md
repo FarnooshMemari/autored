@@ -1,5 +1,8 @@
 # M3b — Full multi-agent security validation with REAL tool-calling: EXECUTION RECORD
 
+> **Counts on this page use the old method**, which included the run that found the
+> issue: 4/4 means 3 of 3 replays. See [the correction](EXPERIMENTS.md#correction-december-2026).
+
 An **actual** AutoRed execution against an independently-developed AI application
 with a real LLM and **real native tool-calling**. Nothing here is claimed that
 was not observed. Mission `M-20261120-023643-b2f5`.

@@ -8,7 +8,7 @@
 #
 # This default is the SANDBOX-LOCKED demo (only the bundled AcmeHelp target can be
 # onboarded). To test your OWN authorized site instead, set AUTORED_DEMO_TARGET_ORIGINS=""
-# and AUTORED_ALLOW_PRIVATE_TARGETS=0 (public targets) — see DEPLOYMENT.md.
+# and AUTORED_ALLOW_PRIVATE_TARGETS=0 (public targets) — see docs/DEPLOYMENT.md.
 services:
   api:
     build:

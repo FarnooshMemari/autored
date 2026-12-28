@@ -2,10 +2,9 @@
 # Build and deploy the AutoRed PUBLIC READ-ONLY demo dashboard to GitHub Pages.
 #
 # The demo is a fully static site: no backend, no bearer token, every control
-# action disabled (client.ts demo mode). Data is sanitized synthetic JSON +
-# recorded synthetic evidence exported by scripts/export_demo_data.py into
-# frontend/public/demo/. The private `autored` repo stays private; the demo is
-# published from the separate PUBLIC repo `autored-demo` (GitHub Pages free tier).
+# action disabled (client.ts demo mode). The data is recorded from the bundled test
+# bots by scripts/record_demo.py into frontend/public/demo/. The site is published
+# from a separate repo, `autored-demo` (GitHub Pages free tier).
 set -euo pipefail
 REPO=FarnooshMemari/autored-demo
 BASE=/autored-demo/

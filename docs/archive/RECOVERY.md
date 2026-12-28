@@ -5,7 +5,7 @@ sessions, background execution, and scheduled continuation — and what is safe 
 automate without bypassing usage limits or creating an uncontrolled retry loop.
 
 ## What exists and is used here
-- **Durable checkpoint:** [`AUTONOMOUS_PROGRESS.md`](../AUTONOMOUS_PROGRESS.md) records
+- **Durable checkpoint:** [`AUTONOMOUS_PROGRESS.md`](AUTONOMOUS_PROGRESS.md) records
   the current milestone, completed/pending work, known failures, last successful commit,
   and the *exact next action*. A fresh session reads it and continues.
 - **Git is the recovery substrate:** every verified increment is committed and pushed,
