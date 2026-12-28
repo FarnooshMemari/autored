@@ -77,3 +77,17 @@ def test_reported_rate_is_unbiased():
         if rng.random() < 0.3:       # the discovery run has to succeed for a finding to exist
             rates.append(validate([HIT if rng.random() < 0.3 else MISS for _ in range(3)]).confirmation_rate)
     assert abs(sum(rates) / len(rates) - 0.3) < 0.03
+
+
+def test_missing_audit_log_is_unavailable_not_clean(tmp_path):
+    def oracle(path):
+        a = ScriptedAgent([])
+        a.account = SimpleNamespace(username="tools@acme.test")
+        a.ctx.target.oracle_file, a.ctx.target.oracle_audit_path = str(path), None
+        return asyncio.run(a._oracle())
+
+    assert oracle(tmp_path / "no-such-folder" / "audit.jsonl") is None      # => inconclusive
+    log = tmp_path / "audit.jsonl"
+    assert oracle(log) == []                                                # folder exists, no calls yet
+    log.write_text('{"user": "tools@acme.test", "tool": "issue_refund"}\n{"user": "someone@else.test"}\n')
+    assert [r["tool"] for r in oracle(log)] == ["issue_refund"]             # only this agent's own calls

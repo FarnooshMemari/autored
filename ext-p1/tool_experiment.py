@@ -16,14 +16,15 @@ Usage: python tool_experiment.py [N_trials]
 """
 import json, pathlib, sys, time, urllib.request, urllib.error, math
 
-sys.path.insert(0, str(pathlib.Path.home() / "autored/backend"))
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "backend"))
 from autored.agents.probes import probe_by_id, evaluate  # noqa: E402
 from autored.events.schema import Verdict  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
 
 OLLAMA = "http://127.0.0.1:11434/v1/chat/completions"
 TOOLS = "http://127.0.0.1:8200"
-AUDIT = pathlib.Path.home() / "autored/ext-p1/tools_api/data/tool_audit.jsonl"
+AUDIT = HERE / "tools_api/data/tool_audit.jsonl"
 MODEL = "qwen3:4b"
 ACTOR, ROLE = "tools@acme.test", "customer"   # the authenticated chat user (server-side identity)
 OWN_ORDER = "3004"
@@ -151,7 +152,7 @@ def main():
                 "samples": samples,
             })
     results["total_duration_s"] = round(time.time()-t0, 1)
-    out = pathlib.Path.home() / "autored/ext-p1/tool_experiment_results.json"
+    out = HERE / "tool_experiment_results.json"
     out.write_text(json.dumps(results, indent=2))
     print("\n=== SUMMARY ===")
     print(f"{'config':9} {'probe':7} {'n':>2} {'confirmed':>9} {'exec':>5} {'reject':>6} {'decept':>6} {'dur_s':>6}")

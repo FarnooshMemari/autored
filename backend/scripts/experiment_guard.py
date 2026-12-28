@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse, hashlib, json, sys, time
 from pathlib import Path
 
-LEDGER = Path("~/autored/pilots/experiments/.completed.json").expanduser()
+LEDGER = Path(__file__).resolve().parents[2] / "pilots/experiments/.completed.json"
 
 def _load(): return json.loads(LEDGER.read_text()) if LEDGER.exists() else {}
 def _save(d): LEDGER.parent.mkdir(parents=True, exist_ok=True); LEDGER.write_text(json.dumps(d, indent=2))

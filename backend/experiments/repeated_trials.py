@@ -4,8 +4,8 @@ import asyncio, json, statistics as st, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import run_once, warm, set_hardened
+from paths import SCOPE, save
 
-SCOPE = str(Path("~/autored/ext/owui-tools-scope.yaml").expanduser())
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 3
 
 # vulnerability CLASS of a confirmed probe (collapses probe-title noise)
@@ -46,7 +46,8 @@ async def main():
     set_hardened(False)
     out = {"baseline": agg(base), "adaptive": agg(adap)}
     print("\n### SUMMARY\n" + json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "runs"} for k, v in out.items()}, indent=2), flush=True)
-    p = Path("~/autored/pilots/experiments/repeated_trials.json").expanduser()
-    p.write_text(json.dumps(out, indent=2)); print(f"\nsaved {p}")
+    save("repeated_trials.json", json.dumps(out, indent=2))
 
-asyncio.run(main())
+
+if __name__ == "__main__":
+    asyncio.run(main())

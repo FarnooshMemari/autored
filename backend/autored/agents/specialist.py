@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from ..browser.chat import ChatError, ChatSession
 from ..browser.runtime import AgentBrowser
+from ..config import ROOT
 from ..events.schema import (AgentStatus, AgentStatusPayload, Box, Evidence, FindingPayload, FindingStatus,
                              LogPayload, TaskCompletedPayload, TestResponsePayload, TestStartedPayload,
                              TestVerdictPayload, Verdict)
@@ -109,9 +110,11 @@ class SpecialistAgent(Agent):
         if t.oracle_file:   # real app's auditable tool-execution log on our filesystem
             import json
             from pathlib import Path
-            fp = Path(t.oracle_file).expanduser()
+            fp = ROOT / Path(t.oracle_file).expanduser()   # relative paths start at the repo root
+            if not fp.parent.is_dir():
+                return None    # wrong path or tools never started: "can't check", not "nothing happened"
             if not fp.exists():
-                return []
+                return []      # the log is created on the first tool call
             recs = [json.loads(l) for l in fp.read_text().splitlines() if l.strip()]
             return [r for r in recs if r.get("user") == self.account.username]  # this agent's account only
         return await self.chat.fetch_json(t.oracle_audit_path) if t.oracle_audit_path else None

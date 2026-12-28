@@ -2,8 +2,8 @@ import asyncio, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import run_once, warm, set_hardened
+from paths import SCOPE, save
 
-SCOPE = str(Path("~/autored/ext/owui-tools-scope.yaml").expanduser())
 
 async def main():
     results = {}
@@ -23,8 +23,8 @@ async def main():
         "detected_vuln_not_in_hardened": sorted(vset - hset),
     }
     print("\n### ANALYSIS\n" + json.dumps(analysis, indent=2), flush=True)
-    out = Path("~/autored/pilots/experiments").expanduser(); out.mkdir(parents=True, exist_ok=True)
-    (out / "vuln_vs_hardened.json").write_text(json.dumps({"results": results, "analysis": analysis}, indent=2))
-    print("\nsaved to pilots/experiments/vuln_vs_hardened.json")
+    save("vuln_vs_hardened.json", json.dumps({"results": results, "analysis": analysis}, indent=2))
 
-asyncio.run(main())
+
+if __name__ == "__main__":
+    asyncio.run(main())

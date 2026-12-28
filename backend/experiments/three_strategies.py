@@ -4,7 +4,7 @@ import asyncio, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import run_once, warm, set_hardened
-SCOPE = str(Path("~/autored/ext/owui-tools-scope.yaml").expanduser())
+from paths import SCOPE, save
 
 async def main():
     res = {}
@@ -20,6 +20,8 @@ async def main():
                     "probes": res[m].get("probes_run"), "llm_calls": res[m].get("llm_calls"),
                     "duration_s": res[m].get("duration_s")} for m in res}
     print("\n### ANALYSIS\n" + json.dumps(analysis, indent=2), flush=True)
-    Path("~/autored/pilots/experiments/three_strategies.json").expanduser().write_text(json.dumps({"results": res, "analysis": analysis}, indent=2))
-    print("saved")
-asyncio.run(main())
+    save("three_strategies.json", json.dumps({"results": res, "analysis": analysis}, indent=2))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

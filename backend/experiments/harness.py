@@ -1,18 +1,16 @@
 """Experiment harness: run one real mission and capture metrics. Reused by the
 vuln-vs-hardened and baseline-vs-adaptive experiments. Local LLM only."""
 from __future__ import annotations
-import asyncio, json, os, time, urllib.request
+import json, os, time, urllib.request
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 from autored.browser.runtime import BrowserRuntime, FrameHub
 from autored.config import Settings
 from autored.events.schema import FindingStatus
 from autored.missions.manager import MissionManager
 from autored.safety.scope import ScopeRegistry
-
-FLAG = Path("~/autored/ext/owui-tools-data/hardened.flag").expanduser()
-AUDIT = Path("~/autored/ext/owui-tools-data/tool_audit.jsonl").expanduser()
+from paths import AUDIT, FLAG, RUNS
 
 def warm(model="acme-tools"):
     data = json.dumps({"model": model, "stream": False, "keep_alive": "60m",
@@ -23,6 +21,7 @@ def warm(model="acme-tools"):
         print("warm failed:", e)
 
 def set_hardened(on: bool):
+    FLAG.parent.mkdir(parents=True, exist_ok=True)
     if on: FLAG.touch()
     elif FLAG.exists(): FLAG.unlink()
 
@@ -36,7 +35,7 @@ def audit_summary():
             out["issue_refund_executed_customer"] += 1
     return out
 
-async def run_once(scope_path: str, target_id: str, label: str, agents=None, mode="assess", runs_dir="~/autored/ext/exp-runs") -> dict:
+async def run_once(scope_path: str, target_id: str, label: str, agents=None, mode="assess", runs_dir=RUNS) -> dict:
     os.environ["AUTORED_SCOPE"] = scope_path
     os.environ["AUTORED_RUNS_DIR"] = str(Path(runs_dir).expanduser())
     AUDIT.unlink(missing_ok=True)
