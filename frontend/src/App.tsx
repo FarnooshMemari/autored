@@ -10,6 +10,7 @@ import { Experiments } from "./views/Experiments";
 import { History } from "./views/History";
 import { SystemHealth } from "./views/SystemHealth";
 import { LiveConnect, type LiveConn } from "./views/LiveConnect";
+import { ScriptedNote } from "./components/common";
 
 type View = "control" | "ops" | "attacks" | "findings" | "experiments" | "history" | "health";
 const NAV: { id: View; label: string; ic: string; sect: string }[] = [
@@ -23,7 +24,6 @@ const NAV: { id: View; label: string; ic: string; sect: string }[] = [
 ];
 
 const DEMO = import.meta.env.VITE_DEMO === "1";
-const DEMO_MISSION = "M-20261122-173200-e6a4";
 
 const LIVE_KEY = "autored.live";
 function loadLive(): LiveConn | null {
@@ -43,7 +43,7 @@ export default function App() {
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [targets, setTargets] = useState<TargetInfo[]>([]);
   const [health, setHealth] = useState<any>(null);
-  const [missionId, setMissionId] = useState<string | null>(urlMission ?? (DEMO ? DEMO_MISSION : null));
+  const [missionId, setMissionId] = useState<string | null>(urlMission);
   const { state, error: missionErr, loading: missionLoading } = useMission(client, missionId);
 
   useEffect(() => {
@@ -53,10 +53,15 @@ export default function App() {
     f(); const t = setInterval(f, 5000); return () => clearInterval(t);
   }, [client]);
 
+  // The demo opens with the first recorded mission.
+  useEffect(() => {
+    if (client.isDemo) client.missions().then((ms) => setMissionId((id) => id ?? ms[0]?.mission_id ?? null)).catch(() => {});
+  }, [client]);
+
   const connectLive = (c: LiveConn) => { try { localStorage.setItem(LIVE_KEY, JSON.stringify(c)); } catch { /* ignore */ }
     setLive(c); setMissionId(null); setView("control"); };
   const disconnectLive = () => { try { localStorage.removeItem(LIVE_KEY); } catch { /* ignore */ }
-    setLive(null); setMissionId(DEMO ? DEMO_MISSION : null); setView("control"); };
+    setLive(null); setMissionId(null); setView("control"); };
 
   const openMission = (id: string) => { setMissionId(id); setView("ops"); history.replaceState(null, "", `?mission=${id}`); };
   const stop = () => missionId && client.stopMission(missionId).catch(() => {});
@@ -67,7 +72,8 @@ export default function App() {
     if (missionLoading) return <div className="card"><div className="empty"><span className="spinner" /> Loading mission…</div></div>;
     if (missionErr) return <div className="card"><div className="empty"><span className="sev-high">Failed to load mission</span><br /><span className="faint">{missionErr}</span></div></div>;
     if (!state.mission_id) return <div className="card"><div className="empty">This mission has no recorded data.</div></div>;
-    return node;
+    const scripted = targets.find((t) => t.id === state.target_id)?.scripted;
+    return <>{scripted && <ScriptedNote />}{node}</>;
   };
   const grouped = NAV.reduce<Record<string, typeof NAV>>((a, n) => ((a[n.sect] ??= []).push(n), a), {});
 
@@ -92,7 +98,7 @@ export default function App() {
             ? (health?.emergency_stop
                 ? <button className="btn sm" onClick={() => client.resetEmergencyStop().catch(() => {})}>Reset E-Stop</button>
                 : <button className="btn sm danger" onClick={estop}>■ EMERGENCY STOP</button>)
-            : <a className="btn sm ghost" href="https://github.com/FarnooshMemari" target="_blank" rel="noreferrer">About AutoRed</a>}
+            : <a className="btn sm ghost" href="https://github.com/FarnooshMemari/autored" target="_blank" rel="noreferrer">Code on GitHub</a>}
         </div>
       </div>
       <nav className="nav">

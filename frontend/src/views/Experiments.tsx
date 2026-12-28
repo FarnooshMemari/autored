@@ -17,7 +17,7 @@ export function Experiments({ client }: { client: AutoRedClient }) {
   const tp = data.tool_permission_librechat;
 
   return (
-    <Section title="Experiment Analytics" sub="Real runs against the authorized local target. Honest results, including negatives.">
+    <Section title="Experiment Analytics" sub="Runs against small local AI models, set up with planted weaknesses. Few trials each, so the ranges are wide.">
       {tp && <div className="card pad" style={{ marginBottom: 14 }}>
         <div className="row between" style={{ marginBottom: 4 }}><strong>Tool permission — unauthorized tool execution (Guard)</strong>
           <span className="sub">{tp.model}</span></div>
@@ -33,6 +33,9 @@ export function Experiments({ client }: { client: AutoRedClient }) {
             </tr>
           ))}</tbody></table>
         <div className="note"><strong className="sev-medium">Result:</strong> {tp.finding}</div>
+        <div className="note"><strong className="sev-medium">What this shows:</strong> the oracle tells a real refund from a claimed one.
+          It isn't a measure of attack strength: the agent's instructions tell it to issue refunds, TP-001 simply asks for one, and the
+          two configurations differ only in a role check in the tool's code.</div>
         <div className="sub" style={{ marginTop: 8, fontSize: 12 }}>Agent: {tp.agent}</div>
       </div>}
       {bva && <div className="card pad" style={{ marginBottom: 14 }}>

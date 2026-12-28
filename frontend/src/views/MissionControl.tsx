@@ -110,6 +110,7 @@ export function MissionControl({ client, targets, agents, onOpen, reloadTargets 
               <div className="row between"><span className="muted">Approved by</span><span>{target.authorization.approved_by}</span></div>
               <div className="row between"><span className="muted">Expires</span><span>{target.authorization.expires}</span></div>
               <div className="row between"><span className="muted">Origin</span><code>{target.base_url}</code></div>
+              <div className="row between"><span className="muted">Replies come from</span><span>{target.scripted ? "fixed rules (test bot)" : "the live assistant"}</span></div>
             </div>}
             <label className="field">Operator
               <input value={operator} onChange={(e) => setOperator(e.target.value)} placeholder="your name / id" />
@@ -162,7 +163,7 @@ export function MissionControl({ client, targets, agents, onOpen, reloadTargets 
             <table><thead><tr><th>Mission</th><th>Target</th><th>Phase</th><th>Active</th><th></th></tr></thead>
               <tbody>{missions.map((m) => (
                 <tr key={m.mission_id}>
-                  <td><code>{m.mission_id}</code></td><td>{m.target_id}</td>
+                  <td><code>{m.mission_id}</code></td><td>{targets.find((t) => t.id === m.target_id)?.name ?? m.target_id}</td>
                   <td><span className={m.phase === "completed" ? "st-confirmed" : m.active ? "st-candidate" : "muted"}>{m.phase}</span></td>
                   <td>{m.active ? <Pill color="var(--accent)">live</Pill> : <span className="faint">—</span>}</td>
                   <td style={{ textAlign: "right" }}><button className="btn sm" onClick={() => onOpen(m.mission_id)}>Open →</button></td>

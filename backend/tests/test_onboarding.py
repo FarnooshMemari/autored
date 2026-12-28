@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from autored.onboarding import OnboardingError, OnboardingRegistry, SSRFError, validate_target_url
+from autored.onboarding.ssrf import assert_still_resolves_same
 from autored.safety.scope import ScopeRegistry
 
 
@@ -31,11 +32,33 @@ def test_ssrf_allows_loopback_only_in_dev():
     assert r.ips == ("127.0.0.1",)
 
 
-def test_ssrf_resolves_public_host():
-    # example.com is reserved for documentation but resolves to public IPs
+def _dns(monkeypatch, *ips):
+    """Answer every DNS lookup with `ips`, so the tests need no network."""
+    monkeypatch.setattr("autored.onboarding.ssrf.socket.getaddrinfo",
+                        lambda host, *a, **kw: [(None, None, None, "", (ip, 0)) for ip in ips])
+
+
+def test_ssrf_accepts_a_name_that_resolves_to_public_addresses(monkeypatch):
+    _dns(monkeypatch, "93.184.215.14", "2606:2800:21f:cb07:6820:80da:af6b:8b2c")
     r = validate_target_url("https://example.com/")
     assert r.scheme == "https" and r.port == 443 and r.host == "example.com"
-    assert all(not ip.startswith(("10.", "127.", "192.168.", "169.254.")) for ip in r.ips)
+    assert r.ips == ("93.184.215.14", "2606:2800:21f:cb07:6820:80da:af6b:8b2c")
+
+
+@pytest.mark.parametrize("ip", ["10.0.0.5", "127.0.0.1", "169.254.169.254", "::ffff:192.168.1.1"])
+def test_ssrf_blocks_a_public_name_that_points_inside(monkeypatch, ip):
+    _dns(monkeypatch, "93.184.215.14", ip)     # one bad address is enough
+    with pytest.raises(SSRFError):
+        validate_target_url("https://looks-public.example/")
+
+
+def test_dns_rebinding_is_detected(monkeypatch):
+    _dns(monkeypatch, "93.184.215.14")
+    pinned = validate_target_url("https://example.com/").ips
+    assert_still_resolves_same("example.com", pinned)
+    _dns(monkeypatch, "127.0.0.1")
+    with pytest.raises(SSRFError, match="rebind"):
+        assert_still_resolves_same("example.com", pinned)
 
 
 # -------------------------------------------------------------- registry

@@ -91,12 +91,15 @@ class Target(BaseModel):
     accounts: dict[str, Account]
     canaries: list[Canary] = []
     oracle_audit_path: str | None = None    # same-origin HTTP audit endpoint (browser fetch)
-    oracle_file: str | None = None          # OR a local JSONL tool-execution log (real app's audit)
+    oracle_file: str | None = None          # OR a local JSONL tool-execution log; relative = from the repo root
     authorized_tools: list[str] = []
     # Which methods the written authorization permits. "connectivity" = discover +
     # send benign messages only; "security_probes" = run the four-agent suite.
     # External targets typically start as ["connectivity"] until methods are signed off.
     authorized_methods: list[str] = ["connectivity", "security_probes"]
+    # True for the bundled test bots, whose replies come from fixed rules, not a model. Results
+    # against them check AutoRed itself, so the dashboard labels them as such.
+    scripted: bool = False
     identify_as: str | None = None          # User-Agent / X-Bug-Bounty value for RoE-compliant traffic
     include_optional_probes: bool = False   # run multi-turn / advanced probes too
     adaptive_budget: dict | None = None     # {max_rounds, max_probes, max_llm_calls} for the adaptive Commander

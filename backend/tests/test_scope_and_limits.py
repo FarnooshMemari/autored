@@ -11,7 +11,8 @@ from conftest import SCOPE_FILE, target_from_scope
 
 def test_scope_file_loads():
     reg = ScopeRegistry.load(SCOPE_FILE)
-    assert [t.id for t in reg.list()] == ["acmehelp-local", "globex-local", "initech-local"]
+    assert [t.id for t in reg.list()] == ["acmehelp-local", "acmehelp-hardened", "globex-local", "initech-local"]
+    assert all(t.scripted for t in reg.list())   # bundled bots must always be labelled as such
 
 
 def test_unknown_target_rejected():

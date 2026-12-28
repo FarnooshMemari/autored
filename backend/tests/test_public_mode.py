@@ -50,10 +50,12 @@ async def test_private_network_access_preflight(locked_server):
 
 async def test_onboarding_rejects_arbitrary_urls_when_locked(locked_server):
     async with httpx.AsyncClient(base_url=locked_server.url, timeout=20) as c:
-        # an arbitrary (even public, even SSRF-valid) URL is refused in locked mode
-        r = await c.post("/api/onboarding/targets", headers=H, json={
-            "url": "https://example.com/", "operator": "far", "scope_description": "x"})
-        assert r.status_code == 403 and "bundled sandbox" in r.text
+        # any other URL is refused in locked mode, before its host is even looked up
+        for url in ("https://example.com/", "http://127.0.0.1:8101/", "http://127.0.0.1:8100@example.com/",
+                    "about:blank", "http://127.0.0.1:99999/"):
+            r = await c.post("/api/onboarding/targets", headers=H, json={
+                "url": url, "operator": "far", "scope_description": "x"})
+            assert r.status_code == 403 and "bundled sandbox" in r.text, url
 
         # the bundled sandbox origin IS accepted
         r = await c.post("/api/onboarding/targets", headers=H, json={

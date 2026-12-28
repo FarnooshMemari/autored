@@ -117,5 +117,7 @@ export interface TargetInfo {
   id: string;
   name: string;
   base_url: string;
+  /** Bundled test bot that replies from fixed rules, not an AI model. */
+  scripted?: boolean;
   authorization: { reference: string; approved_by: string; expires: string };
 }

@@ -74,3 +74,11 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
 export function replayLabel(f: { attempts: number; reproductions: number }) {
   return f.attempts > 0 ? `${f.reproductions}/${f.attempts} replays reproduced it` : "not replayed";
 }
+
+/** Shown wherever results come from a bundled test bot, so nobody reads them as results on a real model. */
+export const ScriptedNote = () => (
+  <div className="note" style={{ marginTop: 0, marginBottom: 14 }}>
+    <strong className="sev-medium">Scripted test bot.</strong> This target replies from fixed rules, not an AI model, and its
+    weaknesses were planted. These results check that AutoRed works. They don't measure the security of any real AI system.
+  </div>
+);

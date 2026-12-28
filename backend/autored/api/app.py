@@ -16,7 +16,7 @@ from ..missions.manager import MissionManager, MissionRejected
 from ..missions.snapshot import MissionSnapshot
 from ..onboarding import OnboardingError, OnboardingRegistry, SSRFError, validate_target_url
 from ..onboarding.verify import verify_domain
-from ..safety.scope import ScopeRegistry
+from ..safety.scope import OriginGuard, ScopeRegistry
 from ..storage.store import MissionStore
 
 
@@ -196,6 +196,7 @@ def create_app(settings: Settings | None = None, scopes: ScopeRegistry | None = 
                  "authorization": t.authorization.model_dump(mode="json"),
                  "authorized_methods": list(t.authorized_methods),
                  "onboarded": t.id in onboarded_ids,
+                 "scripted": t.scripted,
                  "limits": t.limits.model_dump()} for t in manager.scopes.list()]
 
     def _onboarding_or_404() -> OnboardingRegistry:
@@ -219,16 +220,25 @@ def create_app(settings: Settings | None = None, scopes: ScopeRegistry | None = 
     @app.post("/api/onboarding/targets", status_code=201, dependencies=[api])
     async def onboarding_create(body: OnboardTarget):
         reg = _onboarding_or_404()
+        # Hosted-demo safety lock: when a bundled-sandbox allowlist is configured, this
+        # instance is NOT an open scanner — it may only test the pre-authorized origin(s).
+        # Checked before validation, so a locked instance never even looks up other hosts.
+        locked = HTTPException(403, "this public instance only tests its bundled sandbox target; "
+                               "arbitrary third-party URLs are not permitted here. Run AutoRed locally "
+                               "to test a site you are authorized to assess.")
+        if settings.demo_target_origins:
+            try:
+                allowed = OriginGuard(list(settings.demo_target_origins))
+                if body.url.strip().lower().startswith(OriginGuard.PASSTHROUGH_SCHEMES) or not allowed.is_allowed(body.url.strip()):
+                    raise locked
+            except ValueError:
+                raise locked
         try:
             resolved = validate_target_url(body.url, allow_private=settings.allow_private_targets)
         except SSRFError as e:
             raise HTTPException(422, f"URL rejected: {e}")
-        # Hosted-demo safety lock: when a bundled-sandbox allowlist is configured, this
-        # instance is NOT an open scanner — it may only test the pre-authorized origin(s).
         if settings.demo_target_origins and resolved.origin not in settings.demo_target_origins:
-            raise HTTPException(403, "this public instance only tests its bundled sandbox target; "
-                                "arbitrary third-party URLs are not permitted here. Run AutoRed locally "
-                                "to test a site you are authorized to assess.")
+            raise locked
         try:
             ot = reg.onboard(
                 resolved, name=body.name, scope_description=body.scope_description,
