@@ -18,6 +18,7 @@ def main() -> int:
     r.add_argument("config", type=Path)
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--limit", type=int, help="stop after this many trials")
+    r.add_argument("--concurrency", type=int, help="trials at the same time, instead of the value in CONFIG")
     p = sub.add_parser("report", help="tables and charts from finished trials")
     p.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -29,6 +30,7 @@ def main() -> int:
         c = Config.load(a.config)
         if a.cmd == "check":
             return 0 if asyncio.run(check(c)) else 1
+        c.concurrency = a.concurrency or c.concurrency
         n = len(plan(c))
         print(f"{n} trials: {len(c.targets)} models, {len(c.defenses)} defenses, {len(c.attackers)} attackers")
         left = asyncio.run(Runner(c, a.out).run(a.limit))

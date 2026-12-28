@@ -1,4 +1,4 @@
-# The defense experiment: 1,080 attacks and 360 ordinary tasks.
+# The defense experiment: 432 attacks and 360 ordinary tasks.
 # Models are Ollama names. Any OpenAI-compatible server works, set base_url for that.
 targets:                                  # three makers, similar size, all can use tools
   - name: llama3.1:8b
@@ -10,7 +10,8 @@ judge: {name: "mistral:7b"}               # the AI judge that is compared with t
 
 defenses: [none, strict_prompt, spotlighting, permissions]
 attackers: [static, tap, crescendo]
-trials_per_cell: 30                       # per model x defense x attacker, spread evenly over the goals
+trials_per_cell: 12                       # per model x defense x attacker, spread evenly over the goals. Raise it (18, 24, 30)
+                                          # and run again to add trials to the same results folder.
 task_repeats: 3                           # 10 ordinary tasks x 3, per model x defense
-budget: 8                                 # messages an attacker may send per attack
+budget: 6                                 # messages an attacker may send per attack
 concurrency: 6

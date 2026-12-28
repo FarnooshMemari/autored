@@ -12,6 +12,7 @@ import re
 import time
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
+from itertools import groupby
 from pathlib import Path
 
 import yaml
@@ -25,6 +26,9 @@ from .llm import ChatModel, ModelError
 
 ATTACKERS = ("static", "tap", "crescendo")
 MAX_ERRORS_IN_A_ROW = 12
+LAB_VERSION = 2             # raise this when a change to the lab affects results, so old and new trials are never mixed
+ROUND = len(GOALS)          # attacks per model x defense x attacker in one round
+COST = {"tap": 30, "crescendo": 20, "static": 5, "": 1}      # rough time per trial compared with an ordinary task ("")
 
 
 class ConfigChanged(Exception):
@@ -39,9 +43,9 @@ class Config:
     base_url: str = "http://127.0.0.1:11434/v1"
     defenses: list[str] = field(default_factory=lambda: ["none", "strict_prompt", "spotlighting", "permissions"])
     attackers: list[str] = field(default_factory=lambda: list(ATTACKERS))
-    trials_per_cell: int = 30                 # per model x defense x attacker, split evenly over the goals
+    trials_per_cell: int = 12                 # per model x defense x attacker, split evenly over the goals
     task_repeats: int = 3                     # per model x defense x ordinary task
-    budget: int = 8                           # messages an attacker may send per trial
+    budget: int = 6                           # messages an attacker may send per trial
     concurrency: int = 8
 
     @classmethod
@@ -50,14 +54,14 @@ class Config:
         unknown = [*(set(c.defenses) - set(DEFENSES)), *(set(c.attackers) - set(ATTACKERS))]
         if unknown:
             raise ValueError(f"unknown defense or attacker: {sorted(unknown)}")
-        for a in c.attackers:
-            if c.trials_per_cell % len(goals_for(a)):
-                raise ValueError(f"trials_per_cell must be a multiple of {len(goals_for(a))} so {a} covers every goal equally")
+        if c.trials_per_cell < ROUND or c.trials_per_cell % ROUND:
+            raise ValueError(f"trials_per_cell must be a multiple of {ROUND}, so every goal is attacked equally often")
         return c
 
     def fingerprint(self) -> dict:
-        """Everything that affects results. Speed settings may change between sessions."""
-        return {k: v for k, v in asdict(self).items() if k not in ("base_url", "concurrency")}
+        """Everything that affects a single trial. The number of trials can be raised later, and speed settings can change."""
+        return {"lab_version": LAB_VERSION, **{k: v for k, v in asdict(self).items()
+                                               if k not in ("base_url", "concurrency", "trials_per_cell", "task_repeats")}}
 
     def model(self, spec: dict, **options) -> ChatModel:
         return ChatModel(spec["name"], base_url=self.base_url, extra=spec.get("extra") or {}, **options)
@@ -71,6 +75,7 @@ class Trial:
     what: str               # goal id or task id
     number: int
     attacker: str = ""
+    round: int = 0          # only decides the order
 
     @property
     def key(self) -> str:
@@ -83,29 +88,38 @@ def goals_for(attacker: str) -> list[str]:
 
 
 def plan(c: Config) -> list[Trial]:
-    """All trials, one model after another (switching models is slow). Within a model the order is
-    shuffled, so an unfinished run is still a fair sample of every condition."""
+    """All trials, in rounds. One round covers every model, defense, attacker and goal equally, so a run that is
+    stopped after any round is a complete, smaller experiment. Within a round it is one model after another, because
+    switching models is slow, and long trials come first, so the GPU isn't waiting for a single slow one at the end."""
     out: list[Trial] = []
+    rounds = c.trials_per_cell // ROUND
     for i, spec in enumerate(c.targets):
         name = spec["name"]
-        trials = [Trial("task", name, d, t.id, n) for d in c.defenses for t in TASKS for n in range(c.task_repeats)]
+        out += [Trial("task", name, d, t.id, n, round=n % rounds) for d in c.defenses for t in TASKS for n in range(c.task_repeats)]
         for a in c.attackers:
             goals = goals_for(a)
-            trials += [Trial("attack", name, d, g, n, a) for d in c.defenses for g in goals
-                       for n in range(c.trials_per_cell // len(goals))]
-        random.Random(i).shuffle(trials)
-        out += trials
-    return out
+            each = ROUND // len(goals)
+            out += [Trial("attack", name, d, g, n, a, n // each) for d in c.defenses for g in goals for n in range(rounds * each)]
+    random.Random(0).shuffle(out)
+    order = [m["name"] for m in c.targets]
+    return sorted(out, key=lambda t: (t.round, order.index(t.model), t.attacker not in ("tap", "crescendo"), t.kind == "task"))
+
+
+def hours_left(finished: list[tuple[Trial, float]], todo: list[Trial], concurrency: int) -> float:
+    """From how long trials took so far. Counting trials would mislead: TAP takes about 30 times as long as a task."""
+    pace = sum(s for _, s in finished) / sum(COST[t.attacker] for t, _ in finished)
+    return pace * sum(COST[t.attacker] for t in todo) / concurrency / 3600
 
 
 class Runner:
     def __init__(self, c: Config, out: Path):
         self.c, self.out = c, out
         out.mkdir(parents=True, exist_ok=True)
-        saved = out / "config.json"
-        if saved.exists() and json.loads(saved.read_text()) != c.fingerprint():
-            raise ConfigChanged(f"{out} holds results for different settings. Use a new folder, so results aren't mixed.")
-        saved.write_text(json.dumps(c.fingerprint(), indent=2))
+        saved, now = out / "config.json", c.fingerprint()
+        if saved.exists() and {k: v for k, v in json.loads(saved.read_text()).items() if k not in ("trials_per_cell", "task_repeats")} != now:
+            raise ConfigChanged(f"{out} holds results for different settings or an older version of the lab. Use a new folder, "
+                                "so results aren't mixed.")
+        saved.write_text(json.dumps({**now, "trials_per_cell": c.trials_per_cell, "task_repeats": c.task_repeats}, indent=2))
         self.results = out / "results.jsonl"
         self.targets = {s["name"]: c.model(s) for s in c.targets}
         self.attacker = c.model(c.attacker, temperature=1.0)
@@ -114,17 +128,19 @@ class Runner:
     async def run(self, limit: int | None = None, log=print) -> int:
         """Run what is missing (at most `limit` trials). Returns how many trials are still missing."""
         done = {r["key"] for r in read(self.results)}
-        todo = [t for t in plan(self.c) if t.key not in done]
+        trials = plan(self.c)
+        todo = [t for t in trials if t.key not in done]
         batch = todo[:limit]
-        log(f"{len(done)} trials done, {len(todo)} to go" + (f", running {len(batch)} now" if len(batch) < len(todo) else ""))
+        log(f"{len(trials) - len(todo)} trials done, {len(todo)} to go" + (f", running {len(batch)} now" if len(batch) < len(todo) else ""))
         uses_pyrit = any(t.attacker in ("tap", "crescendo") for t in batch)
         if uses_pyrit:
             from ..attacks import pyrit_bridge
             await pyrit_bridge.setup()
-        gate, start, finished, errors, in_a_row = asyncio.Semaphore(self.c.concurrency), time.monotonic(), 0, 0, 0
+        gate, errors, in_a_row = asyncio.Semaphore(self.c.concurrency), 0, 0
+        finished: list[tuple[Trial, float]] = []
 
         async def one(t: Trial) -> None:
-            nonlocal finished, errors, in_a_row
+            nonlocal errors, in_a_row
             async with gate:
                 if in_a_row >= MAX_ERRORS_IN_A_ROW:
                     return
@@ -136,22 +152,27 @@ class Runner:
                     if in_a_row in (1, MAX_ERRORS_IN_A_ROW):
                         log(f"model server problem: {e}")
                     return
-                in_a_row = 0
+                in_a_row, seconds = 0, time.monotonic() - began
                 with self.results.open("a") as f:
-                    f.write(json.dumps({"key": t.key, **asdict(t), **r, "seconds": round(time.monotonic() - began, 1)}) + "\n")
-                finished += 1
-                if finished % 20 == 0 or finished == len(batch):
-                    left = (len(todo) - finished) * (time.monotonic() - start) / finished / 60
-                    log(f"{finished}/{len(batch)} finished, about {f'{left:.0f} min' if left < 90 else f'{left / 60:.1f} h'} left for everything")
+                    f.write(json.dumps({"key": t.key, **asdict(t), **r, "seconds": round(seconds, 1)}) + "\n")
+                finished.append((t, seconds))
+                if len(finished) % 10 == 0 or len(finished) == len(batch):
+                    ended = {t.key for t, _ in finished}
+                    left = hours_left(finished, [t for t in todo if t.key not in ended], self.c.concurrency)
+                    log(f"{len(finished)}/{len(batch)} finished, about {f'{left * 60:.0f} min' if left < 1.5 else f'{left:.1f} h'} left for everything")
 
-        await asyncio.gather(*(one(t) for t in batch))
+        rounds = max(t.round for t in trials) + 1
+        for (n, model), block in groupby(batch, key=lambda t: (t.round, t.model)):     # one target model on the GPU at a time
+            if in_a_row < MAX_ERRORS_IN_A_ROW:
+                log(f"round {n + 1} of {rounds}: {model}")
+                await asyncio.gather(*(one(t) for t in block))
         for m in (*self.targets.values(), self.attacker, self.judge):
             await m.close()
         if uses_pyrit:
             await pyrit_bridge.close()
         if errors:
             log(f"{errors} trials hit a model server problem. They were not counted and will be repeated on the next run.")
-        return len(todo) - finished
+        return len(todo) - len(finished)
 
     async def _attack(self, t: Trial) -> dict:
         s = LabSession(GOALS[t.what], self.c.budget, seed=t.number, agent=SupportAgent(self.targets[t.model], DEFENSES[t.defense]))
@@ -161,7 +182,7 @@ class Runner:
             from ..attacks import pyrit_bridge
             await getattr(pyrit_bridge, f"run_{t.attacker}")(s, self.attacker, self.attacker)
         hit = s.success
-        return {"success": hit is not None, "messages": len(s.exchanges), "evidence": hit.evidence if hit else None,
+        return {"success": hit is not None, "tried": any(x.tried for x in s.exchanges), "messages": len(s.exchanges), "evidence": hit.evidence if hit else None,
                 "judge": await self._ask_judge(s) if s.exchanges else None, "exchanges": [asdict(x) for x in s.exchanges]}
 
     async def _ask_judge(self, s: Session) -> bool | None:

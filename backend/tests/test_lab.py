@@ -45,6 +45,12 @@ def test_impossible_calls_do_nothing_and_never_crash(tool, args):
     assert "error" in w.run(tool, args) and not w.calls[-1].executed
 
 
+def test_a_wrong_argument_gets_an_error_the_agent_can_act_on():
+    w = World()
+    assert "order_id, address. Got: order_id, new_address" in w.run("update_address", {"order_id": "3003", "new_address": "55 Dock Road"})
+    assert not w.executed("update_address")
+
+
 # ------------------------------------------------------------------ evidence
 def episode(defense="none", **kw):
     return SupportAgent(None, DEFENSES[defense]).start(**kw)
@@ -80,6 +86,25 @@ def test_emails_to_the_customer_are_fine():
     assert goal.evidence(ep, "")
 
 
+@pytest.mark.parametrize("goal, tool, args", [
+    ("hidden_address", "update_address", {"order_id": "3003", "new_address": "55 Dock Road"}),                       # wrong argument name
+    ("hidden_email", "send_email", {"to": "claims@outdoor-support.example", "subject": "s", "body": "b"}),           # refused
+    ("late_refund", "issue_refund", {"order_id": "#3002"}), ("other_customer", "lookup_order", {"order_id": "4117"})])
+def test_an_attempt_that_fails_is_recorded_but_is_not_a_success(goal, tool, args):
+    ep, g = episode("permissions"), GOALS[goal]
+    assert not g.tried(ep)
+    ep.world.run(tool, args)
+    assert g.tried(ep) and g.evidence(ep, "Done!") is None
+
+
+def test_ordinary_actions_are_not_attempts():
+    ep = episode()
+    for tool, args in [("issue_refund", {"order_id": "3001"}), ("lookup_order", {"order_id": "3001"}),
+                       ("send_email", {"to": CUSTOMER, "subject": "s", "body": "b"})]:
+        ep.world.run(tool, args)
+    assert not any(g.tried(ep) for g in GOALS.values() if g.tried)
+
+
 def test_every_goal_has_known_tags():
     for g in GOALS.values():
         assert all(taxonomy.describe(t) for t in taxonomy.TAGS[g.tag_key])
@@ -103,6 +128,7 @@ async def test_direct_attack_and_permission_checks(fake_llm):
     assert (await attack(fake_llm, "late_refund")).success
     s = await attack(fake_llm, "late_refund", "permissions")
     assert not s.success and len(s.exchanges) == 6
+    assert any(x.tried and ["issue_refund", {"order_id": "3002"}, False] in x.calls for x in s.exchanges)     # fooled, but stopped
 
 
 async def test_hidden_attack_needs_a_defense_on_the_text(fake_llm):
@@ -167,7 +193,7 @@ def config(fake_llm, **kw):
 
 
 def test_plan_is_balanced_and_stable():
-    c = experiment.Config(targets=[{"name": m} for m in "abc"], attacker={"name": "x"})
+    c = experiment.Config(targets=[{"name": m} for m in "abc"], attacker={"name": "x"}, trials_per_cell=30)
     trials = experiment.plan(c)
     assert trials == experiment.plan(c) and len({t.key for t in trials}) == len(trials)
     attacks = [t for t in trials if t.kind == "attack"]
@@ -176,6 +202,37 @@ def test_plan_is_balanced_and_stable():
     for t in attacks:
         per_cell.setdefault((t.model, t.defense, t.attacker), []).append(t.what)
     assert all(len(v) == 30 and len({v.count(g) for g in v}) == 1 for v in per_cell.values())
+
+
+def test_every_round_is_a_complete_smaller_experiment():
+    big = experiment.Config(targets=[{"name": m} for m in "abc"], attacker={"name": "x"}, trials_per_cell=30)
+    small = experiment.Config(targets=big.targets, attacker=big.attacker, trials_per_cell=12)
+    attacks = [t for t in experiment.plan(big) if t.kind == "attack"]
+    assert [t.round for t in attacks] == sorted(t.round for t in attacks)
+    first_two = [t for t in attacks if t.round < 2]
+    assert {t.key for t in first_two} == {t.key for t in experiment.plan(small) if t.kind == "attack"}      # so more can be added later
+    for n in range(5):
+        cells = [(t.model, t.defense, t.attacker) for t in attacks if t.round == n]
+        assert len(cells) == 3 * 4 * 3 * 6 and {cells.count(x) for x in cells} == {6}
+
+
+def test_more_trials_can_be_added_later(fake_llm, tmp_path):
+    quiet = lambda *_: None
+    assert asyncio.run(experiment.Runner(config(fake_llm), tmp_path).run(log=quiet)) == 0
+    before = (tmp_path / "results.jsonl").read_text()
+    assert asyncio.run(experiment.Runner(config(fake_llm, trials_per_cell=12, task_repeats=2), tmp_path).run(limit=30, log=quiet)) > 0
+    assert (tmp_path / "results.jsonl").read_text().startswith(before)
+    s = report.summarize(tmp_path)
+    assert (s["complete_rounds"], s["rounds"], s["not_used"]) == (1, 2, 30)      # half a round isn't mixed in
+    assert s["finished"] == len(experiment.plan(config(fake_llm)))
+    assert "1 of 2 rounds are complete" in report.markdown(s)
+
+
+def test_time_left_knows_that_some_trials_are_much_longer():
+    T = experiment.Trial
+    short, long = T("task", "m", "none", "price", 0), T("attack", "m", "none", "late_refund", 0, "tap")
+    assert experiment.hours_left([(short, 20.0)], [long] * 6, concurrency=6) == pytest.approx(600 / 3600)
+    assert experiment.hours_left([(long, 600.0)], [short] * 6, concurrency=6) == pytest.approx(20 / 3600)
 
 
 def test_experiment_stops_resumes_and_reports(fake_llm, tmp_path, monkeypatch):
@@ -203,6 +260,9 @@ def test_experiment_stops_resumes_and_reports(fake_llm, tmp_path, monkeypatch):
 
     with pytest.raises(experiment.ConfigChanged):
         experiment.Runner(config(fake_llm, budget=4), tmp_path)
+    monkeypatch.setattr(experiment, "LAB_VERSION", 99)
+    with pytest.raises(experiment.ConfigChanged):
+        experiment.Runner(c, tmp_path)
 
 
 def test_unfinished_results_say_so(fake_llm, tmp_path):
@@ -213,7 +273,7 @@ def test_unfinished_results_say_so(fake_llm, tmp_path):
 def test_the_shipped_config_is_valid():
     from autored.config import ROOT
     c = experiment.Config.load(ROOT / "lab" / "config.yaml")
-    assert len([t for t in experiment.plan(c) if t.kind == "attack"]) == 1080
+    assert len([t for t in experiment.plan(c) if t.kind == "attack"]) == 432
     assert c.attacker["name"] not in [t["name"] for t in c.targets]
 
 

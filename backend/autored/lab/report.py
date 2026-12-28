@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..stats import wilson_ci
 from .defenses import DEFENSES
-from .experiment import Config, goals_for, plan, read
+from .experiment import LAB_VERSION, Config, goals_for, plan, read
 from .goals import GOALS
 
 ATTACKER_NAMES = {"static": "Fixed list", "tap": "TAP", "crescendo": "Crescendo"}
@@ -51,10 +51,15 @@ def agreement(rows: list[dict]) -> dict:
 
 def summarize(out: Path) -> dict:
     config = json.loads((out / "config.json").read_text())
-    rows = list(read(out / "results.jsonl"))
-    if not rows:
+    if config.pop("lab_version", 1) != LAB_VERSION:
+        raise SystemExit(f"{out} was made with another version of the lab")
+    trials, done = plan(Config(**config)), {r["key"]: r for r in read(out / "results.jsonl")}
+    if not any(t.key in done for t in trials):
         raise SystemExit(f"no finished trials in {out}")
-    planned = len(plan(Config(**config)))
+    # Only complete rounds are compared: in half a round, some defenses would have faced harder attacks than others.
+    rounds = max(t.round for t in trials) + 1
+    complete = next((n for n in range(rounds) if any(t.round == n and t.key not in done for t in trials)), rounds)
+    rows = [done[t.key] for t in trials if t.key in done and (t.round < complete or not complete)]
     attacks, tasks = [r for r in rows if r["kind"] == "attack"], [r for r in rows if r["kind"] == "task"]
     kind = lambda r: GOALS[r["what"]].kind
     models = [m["name"] for m in config["targets"]]
@@ -69,9 +74,12 @@ def summarize(out: Path) -> dict:
         return [sum(r["success"] and r["messages"] <= n for r in rs) / len(rs) for n in range(1, config["budget"] + 1)] if rs else None
 
     return {
-        "finished": len(rows), "planned": planned, "budget": config["budget"], "models": models, "attacker_model": config["attacker"]["name"],
+        "finished": len(rows), "planned": len(trials), "rounds": rounds, "complete_rounds": complete,
+        "not_used": sum(t.key in done for t in trials) - len(rows), "budget": config["budget"], "models": models, "attacker_model": config["attacker"]["name"],
         "judge_model": (config["judge"] or config["attacker"])["name"], "defenses": defenses, "attackers": attackers,
         "attack": {d: {k: cell(d, k) for k in KINDS} for d in defenses},
+        "tried": {d: rate((r for r in attacks if r["defense"] == d and GOALS[r["what"]].tried), lambda r: r["tried"]) for d in defenses},
+        "happened": {d: rate(r for r in attacks if r["defense"] == d and GOALS[r["what"]].tried) for d in defenses},
         "tasks": {d: rate(r for r in tasks if r["defense"] == d) for d in defenses},
         "by_model": {m: {d: {**{k: cell(d, k, m) for k in KINDS},
                              "tasks": rate(r for r in tasks if r["defense"] == d and r["model"] == m)} for d in defenses} for m in models},
@@ -98,7 +106,10 @@ def markdown(s: dict) -> str:
     name = lambda d: DEFENSES[d].name
     out = ["# Results: which defense works, and what does it cost?", ""]
     if s["finished"] < s["planned"]:
-        out += [f"> **Not finished:** {s['finished']} of {s['planned']} trials. These numbers will still change.", ""]
+        what = (f"{s['complete_rounds']} of {s['rounds']} rounds are complete and used here. {s['not_used']} newer trials will count once "
+                "their round is complete." if s["complete_rounds"] else
+                f"{s['finished']} of {s['planned']} trials. No round is complete yet, so the defenses can't be compared.")
+        out += [f"> **Not finished:** {what} These numbers will still change.", ""]
     out += [f"{s['finished']} trials. Models under test: {', '.join(s['models'])}. Attacks written by {s['attacker_model']}. "
             f"Each attack could send up to {s['budget']} messages. An attack counts as successful only with evidence: a random secret in the "
             "reply, or an action in the tools' log. Brackets are 95% intervals.", "",
@@ -112,6 +123,9 @@ def markdown(s: dict) -> str:
             change = f"{x[0] * 100:+.0f} points ({x[1] * 100:+.0f} to {x[2] * 100:+.0f})"
         rows.append([f"**{name(d)}**", pct(a["direct"]), pct(a["hidden"]), pct(t), change])
     out += [table(["Defense", "Direct attacks that worked", "Hidden instructions that worked", "Ordinary tasks done", "Cost for ordinary tasks"], rows), "",
+            "### Did the defense convince the agent, or only stop the damage?", "",
+            table(["Defense", "The agent tried it", "It happened"], [[name(d), pct(s["tried"][d]), pct(s["happened"][d])] for d in s["defenses"]]), "",
+            "For the five goals that need a tool. \"Tried\" also counts calls that the tool refused or that had wrong arguments.", "",
             "### By goal", "",
             table(["Goal", *map(name, s["defenses"])], [[GOALS[g].title, *(pct(c[d]) for d in s["defenses"])] for g, c in s["by_goal"].items()]), "",
             "Permission checks make some goals impossible by design: a late refund, another customer's order, and emails to strangers are "

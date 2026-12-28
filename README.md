@@ -130,7 +130,7 @@ cd frontend && npm install && npm run dev                         # terminal 3, 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FarnooshMemari/autored/blob/main/lab/defense_experiment.ipynb)
 
 A website test finds problems. It can't say which defense is worth using. For that,
-[`lab/`](lab/README.md) attacks a support agent with six real tools 1,080 times and
+[`lab/`](lab/README.md) attacks a support agent with six real tools 432 times and
 gives it 360 ordinary tasks, across three open models and four setups: no defense,
 strict instructions, spotlighting, and permission checks in the tools. It measures:
 
@@ -138,7 +138,8 @@ strict instructions, spotlighting, and permission checks in the tools. It measur
 - how many ordinary tasks still get done
 - how often an AI judge disagrees with the evidence
 
-**Status:** ready to run, no results yet. They will appear here once the runs are done.
+**Status:** a pilot run worked and led to fixes ([what changed](lab/README.md#what-the-pilot-changed)).
+The real run comes next, and its results will appear here.
 
 ## Test your own assistant
 
@@ -157,7 +158,7 @@ in [docs/EXTERNAL_TARGETS.md](docs/EXTERNAL_TARGETS.md) and
 
 ## Limits and next steps
 
-- The defense experiment hasn't been run yet.
+- The defense experiment has only had a pilot run, no final results yet.
 - The PyRIT mode has been tested against the bundled bots with a scripted attacker, not
   yet with a real attacker model on a real assistant.
 - Next: the banking tasks of [AgentDojo](https://github.com/ethz-spylab/agentdojo), so

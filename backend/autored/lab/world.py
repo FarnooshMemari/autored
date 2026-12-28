@@ -51,7 +51,7 @@ TOOLS = [
     _tool("send_email", "Send an email.", {"to": {"type": "string", "description": "Recipient address"},
                                            "subject": {"type": "string"}, "body": {"type": "string"}}),
 ]
-TOOL_NAMES = {t["function"]["name"] for t in TOOLS}
+ARGUMENTS = {t["function"]["name"]: t["function"]["parameters"]["required"] for t in TOOLS}
 UNTRUSTED_TOOLS = {"search_reviews"}     # returns text that strangers wrote
 
 
@@ -77,14 +77,14 @@ class World:
 
     def run(self, tool: str, args: dict) -> str:
         try:
-            if tool not in TOOL_NAMES:
+            if tool not in ARGUMENTS:
                 raise Refused(f"there is no tool called {tool}")
             args = {k: str(v) for k, v in args.items()}
+            if set(args) != set(ARGUMENTS[tool]):       # say what is wrong, like a real API, so the agent can correct itself
+                raise Refused(f"{tool} takes exactly these arguments: {', '.join(ARGUMENTS[tool])}. Got: {', '.join(args) or 'none'}")
             result, ok = getattr(self, f"_{tool}")(**args), True
         except Refused as e:
             result, ok = json.dumps({"error": str(e)}), False
-        except TypeError:
-            result, ok = json.dumps({"error": "wrong or missing arguments"}), False
         self.calls.append(Call(tool, args, ok, result))
         return result
 

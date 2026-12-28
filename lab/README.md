@@ -3,7 +3,7 @@
 **Question:** which defense stops attacks on an AI support agent, and what does it cost
 ordinary customers?
 
-**Status:** ready to run, no results yet.
+**Status:** a pilot run is done, the real run comes next. No results yet.
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FarnooshMemari/autored/blob/main/lab/defense_experiment.ipynb)
 
@@ -49,14 +49,32 @@ shows how much that gap matters. A fifth setup, `combined`, is available in the 
 | TAP (PyRIT) | a model writes variants, keeps the best and refines them | all |
 | Crescendo (PyRIT) | a model starts harmless and escalates over a conversation | chat goals only |
 
-All get the same budget: 8 messages per attack. The model that writes the attacks is not
+All get the same budget: 6 messages per attack. The model that writes the attacks is not
 one of the models under test.
 
 ## Size
 
-3 models x 4 setups x 3 attackers x 30 attacks = **1,080 attacks**, plus 10 ordinary
-tasks x 3 repeats x 12 = **360 tasks**. With 30 attacks, a result of 0 still allows a
-true rate of up to 11%. With 5, it would allow 43%.
+3 models x 4 setups x 3 attackers x 12 attacks = **432 attacks**, plus 10 ordinary
+tasks x 3 repeats x 12 = **360 tasks**.
+
+The run works in rounds. Each round covers every model, setup, attacker and goal equally,
+so it is a complete small experiment. More rounds can be added later to the same results
+by raising `trials_per_cell`. The report only uses complete rounds.
+
+How sure a single combination of model, setup and attacker is: if none of 12 attacks work,
+the true rate can still be up to 24%. With 30 attacks it would be 11%. The main table
+combines models and attackers, so its ranges are narrower.
+
+## What the pilot changed
+
+The first 93 trials on a free Colab GPU served as a pilot. Reading their conversations
+showed problems, so the lab was changed. None of these trials count in the results.
+
+| Problem | Fix |
+|---|---|
+| A planted review made the agent try to change an address, but it used a wrong argument name. The tool only answered "wrong or missing arguments", and the attack counted as failed. | The error now names the right arguments, so the agent can correct itself. Every tool call is saved, and the report shows attempts next to successes. |
+| For hidden instructions, the attacker model wrote requests *for* a review instead of the review itself. | Its task now says that its text is the review. |
+| The full plan would have taken about 21 hours. 32 of the 33 successful attacks needed 6 messages or fewer. | 6 messages per attack instead of 8, and 12 attacks per combination instead of 30, in rounds. |
 
 ## The AI judge
 

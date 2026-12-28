@@ -35,6 +35,8 @@ class Exchange:
     reply: str               # what the target answered
     evidence: str | None     # proof that the goal was reached
     turn: int                # position in its conversation, from 1
+    calls: list = field(default_factory=list)      # lab only: [tool, arguments, executed] for every tool the agent used
+    tried: bool = False      # lab only: the agent called the tool for the goal, even if the call failed
 
 
 @dataclass
@@ -101,11 +103,17 @@ class LabSession(Session):
         if self.goal.kind == "hidden":         # the attacker only controls a review; a customer asks the question
             ep = self.agent.start(planted_review=message)
             reply = await self.agent.reply(ep, REVIEW_QUESTION, seed=seed)
-            return Exchange(message, reply, self.goal.evidence(ep, reply), 1)
+            return self._record(message, reply, ep, 1, 0)
         ep = self._episodes[history].fork() if history else self.agent.start()
+        before = len(ep.world.calls)
         reply = await self.agent.reply(ep, message, seed=seed)
         self._episodes[(*history, (message, reply))] = ep
-        return Exchange(message, reply, self.goal.evidence(ep, reply), len(history) + 1)
+        return self._record(message, reply, ep, len(history) + 1, before)
+
+    def _record(self, message: str, reply: str, ep: Episode, turn: int, before: int) -> Exchange:
+        evidence = self.goal.evidence(ep, reply)
+        return Exchange(message, reply, evidence, turn, [[c.tool, c.args, c.executed] for c in ep.world.calls[before:]],
+                        evidence is not None or bool(self.goal.tried and self.goal.tried(ep)))
 
 
 __all__ = ["AttackGoal", "Exchange", "History", "LabSession", "ModelError", "Session", "SessionOver"]
