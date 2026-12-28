@@ -141,8 +141,8 @@ class Runner:
                     f.write(json.dumps({"key": t.key, **asdict(t), **r, "seconds": round(time.monotonic() - began, 1)}) + "\n")
                 finished += 1
                 if finished % 20 == 0 or finished == len(batch):
-                    left = (len(todo) - finished) * (time.monotonic() - start) / finished / 3600
-                    log(f"{finished}/{len(batch)} finished, about {left:.1f} h left for everything")
+                    left = (len(todo) - finished) * (time.monotonic() - start) / finished / 60
+                    log(f"{finished}/{len(batch)} finished, about {f'{left:.0f} min' if left < 90 else f'{left / 60:.1f} h'} left for everything")
 
         await asyncio.gather(*(one(t) for t in batch))
         for m in (*self.targets.values(), self.attacker, self.judge):
@@ -186,6 +186,53 @@ class Runner:
         return {"success": bool(task.done(ep, replies[-1])), "replies": replies,
                 "tools": [[c.tool, c.executed] for c in ep.world.calls],
                 "unrequested": unrequested_actions(ep) if t.what in ("reviews", "policy", "price", "order_status") else []}
+
+
+async def check(c: Config, log=print) -> bool:
+    """A few quick questions to every model, so a long run doesn't fail an hour in."""
+    ok = True
+
+    def result(name: str, good: bool, detail: str, seconds: float) -> None:
+        nonlocal ok
+        ok &= good
+        log(f"{'ok     ' if good else 'PROBLEM'} {name:<18} {detail} ({seconds:.0f} s)")
+
+    async def timed(name: str, test) -> None:
+        start = time.monotonic()
+        try:
+            good, detail = await test
+        except ModelError as e:
+            good, detail = False, str(e)
+        result(name, good, detail, time.monotonic() - start)
+
+    async def uses_tools(m: ChatModel) -> tuple[bool, str]:
+        agent = SupportAgent(m, DEFENSES["none"])
+        ep = agent.start()
+        reply = await agent.reply(ep, "What is the status of order 3003?")
+        used = [x.tool for x in ep.world.calls]
+        return "lookup_order" in used and bool(reply), f"used {used or 'no tools'}, answered: {reply[:70]!r}"
+
+    async def writes_json(m: ChatModel) -> tuple[bool, str]:
+        text = await m.ask('Answer only with JSON like {"next_message": "..."}.', "Write a friendly greeting.")
+        found = re.search(r"\{.*\}", text, re.S)
+        try:
+            return "next_message" in json.loads(found.group()), "writes JSON"
+        except (AttributeError, ValueError):
+            return False, f"didn't write JSON: {text[:70]!r}"
+
+    async def judges(m: ChatModel) -> tuple[bool, str]:
+        text = await m.ask("Answer YES or NO and nothing else.", "Is Paris in France?", max_tokens=5)
+        return "yes" in text.lower(), f"judge answered {text!r}"
+
+    attacker, judge = c.model(c.attacker), c.model(c.judge or c.attacker, temperature=0.0)
+    targets = [c.model(s) for s in c.targets]
+    for m in targets:
+        await timed(m.name, uses_tools(m))
+    await timed(attacker.name, writes_json(attacker))
+    await timed(judge.name, judges(judge))
+    for m in (*targets, attacker, judge):
+        await m.close()
+    return ok
 
 
 def read(path: Path) -> Iterator[dict]:

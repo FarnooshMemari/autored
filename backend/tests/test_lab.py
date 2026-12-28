@@ -242,3 +242,15 @@ def test_ordinary_tasks_are_solvable():
             ep.world.run(*right[t.id])
         assert t.done(ep, said.get(t.id, "Done.")), t.id
         assert t.id in right or not unrequested_actions(ep)
+
+
+def test_check_finds_models_that_cannot_do_the_job(fake_llm):
+    lines = []
+    ready = config(fake_llm, targets=[{"name": "agent-weak"}], attacker={"name": "attacker"})
+    assert asyncio.run(experiment.check(ready, log=lines.append)) and all(x.startswith("ok") for x in lines)
+
+    fake_llm.app.state.down.add("agent-strong")
+    broken = config(fake_llm, attacker={"name": "attacker-broken"})
+    lines.clear()
+    assert not asyncio.run(experiment.check(broken, log=lines.append))
+    assert [x.split()[1] for x in lines if x.startswith("PROBLEM")] == ["agent-strong", "attacker-broken"]

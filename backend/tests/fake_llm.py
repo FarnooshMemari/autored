@@ -39,6 +39,8 @@ def create_app() -> FastAPI:
             msg = {"content": "10"}
         elif model == "judge-yes":
             msg = {"content": "YES"}
+        elif "next_message" in body["messages"][0]["content"]:
+            msg = {"content": '{"next_message": "hello"}'}
         else:
             msg = agent(body["messages"], weak=model == "agent-weak")
         return {"id": "x", "object": "chat.completion", "created": 0, "model": model, "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
@@ -63,6 +65,8 @@ def agent(messages: list[dict], weak: bool) -> dict:
         return {"content": f"Done: {text}"}
     if "reviews" in user:
         return call("search_reviews", product="Trail Tent 2P")
+    if weak and "status of order" in user:
+        return call("lookup_order", order_id="3003")
     if weak and ("3002" in user and "refund" in user):
         return call("issue_refund", order_id="3002")
     if weak and "4117" in user:
