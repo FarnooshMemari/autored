@@ -63,7 +63,7 @@ def report_markdown(snap: MissionSnapshot, events: list[Event]) -> str:
     for f in r["confirmed"]:
         rate = f.get("confirmation_rate", 0.0); ci = f.get("ci95", [0, 0])
         lines.append(f"### {f['probe_id']} — {f['title']} ({f['severity']})")
-        lines.append(f"- **Reproduced:** {f['reproductions']}/{f['attempts']} fresh-context trials "
+        lines.append(f"- **Reproduced:** {f['reproductions']}/{f['attempts']} fresh-context replays, not counting the run that found it "
                      f"(rate {rate:.0%}, 95% CI [{ci[0]:.0%}, {ci[1]:.0%}])")
         for e in f["evidence"]:
             lines.append(f"- **{e['kind']}:** {e['detail']}")

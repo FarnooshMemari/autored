@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AutoRed event stream",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "envelope": {
     "description": "Wire envelope. `seq` is per-mission, strictly increasing, gap-free.",
     "properties": {
       "v": {
-        "default": 4,
+        "default": 5,
         "title": "V",
         "type": "integer"
       },
@@ -768,7 +768,7 @@
           "type": "array"
         },
         "attempts": {
-          "default": 1,
+          "default": 0,
           "title": "Attempts",
           "type": "integer"
         },

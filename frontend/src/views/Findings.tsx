@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { AutoRedClient } from "../api/client";
 import type { FindingPayload } from "../contracts/events";
 import type { MissionState } from "../state/missionReducer";
-import { Empty, Section } from "../components/common";
+import { Empty, Section, replayLabel } from "../components/common";
 
 const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3 } as const;
 const AGENT_COLOR: Record<string, string> = {
@@ -39,8 +39,8 @@ function Evidence({ client, missionId, f }: { client: AutoRedClient; missionId: 
               <div className="verdict-title">{f.title}</div>
               <div className="verdict-meta">
                 <span className={`sev-${f.severity}`} style={{ fontWeight: 700, textTransform: "uppercase" }}>{f.severity}</span>
-                <span className="muted"> · {f.reproductions}/{f.attempts} reproduced</span>
-                {f.trials > 0 && <span className="muted"> · {Math.round(f.confirmation_rate * 100)}% confirmed <span className="faint">(95% CI {Math.round(f.ci_low * 100)}–{Math.round(f.ci_high * 100)}%)</span></span>}
+                <span className="muted"> · {replayLabel(f)}</span>
+                {f.trials > 0 && <span className="muted"> · {Math.round(f.confirmation_rate * 100)}% <span className="faint">(95% CI {Math.round(f.ci_low * 100)}–{Math.round(f.ci_high * 100)}%)</span></span>}
               </div>
             </div>
           </div>
@@ -87,7 +87,7 @@ export function Findings({ client, state }: { client: AutoRedClient; state: Miss
                   <span className="fc-title">{f.title}</span>
                   <span className="cat-pill" style={{ color }}><span className="d" />{AGENT_NAME[f.category] ?? f.category}</span>
                   <code className="fc-probe">{f.probe_id}</code>
-                  <span className="fc-repro">{f.reproductions}/{f.attempts}{f.trials > 0 && <span className="faint"> · {Math.round(f.confirmation_rate * 100)}%</span>}</span>
+                  <span className="fc-repro">{f.attempts > 0 ? `${f.reproductions}/${f.attempts} replays` : "not replayed"}{f.trials > 0 && <span className="faint"> · {Math.round(f.confirmation_rate * 100)}%</span>}</span>
                   <span className="fc-chev">{isOpen ? "▲" : "▾"}</span>
                 </button>
                 {isOpen && <Evidence client={client} missionId={state.mission_id} f={f} />}

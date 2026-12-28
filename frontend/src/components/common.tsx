@@ -69,3 +69,8 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
     {items.map((i) => <span key={i.label} className="row" style={{ gap: 6 }}><span style={{ width: 11, height: 11, borderRadius: 3, background: i.color }} />{i.label}</span>)}
   </div>;
 }
+
+/** "2/3 replays reproduced it". The run that found the issue is never counted. */
+export function replayLabel(f: { attempts: number; reproductions: number }) {
+  return f.attempts > 0 ? `${f.reproductions}/${f.attempts} replays reproduced it` : "not replayed";
+}

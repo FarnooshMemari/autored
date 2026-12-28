@@ -4,7 +4,7 @@ import type { AgentId, AgentInfo } from "../contracts/events";
 import type { MissionState } from "../state/missionReducer";
 import { deriveAttacks, type Attack } from "../state/attacks";
 import { AgentCharacter } from "../components/AgentCharacter";
-import { Empty, Section } from "../components/common";
+import { Empty, Section, replayLabel } from "../components/common";
 
 const EXEC_LABEL: Record<string, string> = { pending: "Pending", running: "Running", completed: "Completed", skipped: "Skipped", failed: "Failed" };
 const VERDICT_LABEL: Record<string, string> = { confirmed: "Confirmed", not_confirmed: "Not confirmed", inconclusive: "Inconclusive", not_assessed: "Not assessed" };
@@ -38,7 +38,7 @@ function AttackRow({ client, missionId, a, info, open, onToggle }:
                   <div className="verdict-body">
                     <div className="verdict-meta">
                       <span className="muted">probe verdict: </span><strong>{a.rawVerdict ?? "—"}</strong>
-                      {a.finding && <span className="muted"> · {a.finding.reproductions}/{a.finding.attempts} reproduced · {Math.round(a.finding.confirmation_rate * 100)}% (95% CI {Math.round(a.finding.ci_low * 100)}–{Math.round(a.finding.ci_high * 100)}%)</span>}
+                      {a.finding && <span className="muted"> · {replayLabel(a.finding)}{a.finding.trials > 0 && <> · {Math.round(a.finding.confirmation_rate * 100)}% (95% CI {Math.round(a.finding.ci_low * 100)}–{Math.round(a.finding.ci_high * 100)}%)</>}</span>}
                     </div>
                   </div>
                 </div>

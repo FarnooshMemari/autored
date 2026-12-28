@@ -2,8 +2,12 @@
 
 We avoid presenting arbitrary 0-1 'confidence scores' as probabilities. The only
 statistical claim we make is a Wilson score interval on the *reproduction rate*:
-of N independent fresh-context trials, k reproduced the strong evidence. That is a
-real, defensible frequency with an interval — not a hand-tuned confidence number.
+of N fresh-context replays, k reproduced the strong evidence. That is a real,
+defensible frequency with an interval, not a hand-tuned confidence number.
+
+The run that discovered the issue is never one of the N. It succeeded by
+definition, so including it biases the rate upward: with 3 replays, an attack that
+works 30% of the time would be reported at about 48% on average.
 """
 from __future__ import annotations
 

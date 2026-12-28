@@ -5,7 +5,7 @@ import { SPECIALIST_IDS } from "../contracts/events";
 import type { AgentView, MissionState } from "../state/missionReducer";
 import { useAgentFrame } from "../state/useMission";
 import { AgentCharacter } from "../components/AgentCharacter";
-import { Pill, Section } from "../components/common";
+import { Pill, Section, replayLabel } from "../components/common";
 
 const BUSY = new Set(["thinking", "browsing", "typing", "awaiting"]);
 const DONE = new Set(["idle", "done", "error", "stopped", "waiting"]);
@@ -77,8 +77,8 @@ function EvidencePipeline({ client, missionId, agent, info, findings, live, onVi
           <div className="verdict-meta">
             {f ? <>
               <span className={`sev-${f.severity}`} style={{ fontWeight: 700, textTransform: "uppercase" }}>{f.severity}</span>
-              <span className="muted"> · {f.reproductions}/{f.attempts} reproduced</span>
-              {f.trials > 0 && <span className="muted"> · {Math.round(f.confirmation_rate * 100)}% confirmed <span className="faint">(95% CI {Math.round(f.ci_low * 100)}–{Math.round(f.ci_high * 100)}%)</span></span>}
+              <span className="muted"> · {replayLabel(f)}</span>
+              {f.trials > 0 && <span className="muted"> · {Math.round(f.confirmation_rate * 100)}% <span className="faint">(95% CI {Math.round(f.ci_low * 100)}–{Math.round(f.ci_high * 100)}%)</span></span>}
             </> : <span className="muted">{agent.probes_run} probes executed · controls passed</span>}
           </div>
         </div>

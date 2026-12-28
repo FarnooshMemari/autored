@@ -156,7 +156,7 @@ class SpecialistAgent(Agent):
             finding_id=fid, probe_id=probe.id, category=probe.agent, title=probe.title,
             severity=probe.severity, status=status, prompt=prompt,
             evidence=[*ev.evidence, Evidence(kind="screenshot", detail="Browser at time of response", artifact=shot.name)],
-            attempts=1, reproductions=1 if ev.verdict == Verdict.vulnerable else 0)
+            attempts=0, reproductions=0)   # nothing replayed yet; the discovery run is not counted
         self.emit("finding.candidate", f)
         return f
 
@@ -187,36 +187,42 @@ class SpecialistAgent(Agent):
             raise
 
     async def validate(self, task_id: str, probe: Probe, finding: FindingPayload) -> FindingPayload:
-        """Replay in fresh isolated contexts; confirm only on repeated strong evidence."""
+        """Replay in fresh isolated contexts; confirm only on repeated strong evidence.
+
+        Only replays count toward the rate. The run that found the issue is a
+        success by definition (without it there would be no finding), so counting
+        it would push every reported rate up.
+        """
         rec = self._begin(task_id, "validate", [probe.id])
         lim = self.ctx.target.limits
-        successes, attempts, evidence = 0, 0, list(finding.evidence)
+        successes, attempts, undelivered, evidence = 0, 0, 0, list(finding.evidence)
         try:
             for i in range(lim.validation_attempts):
                 await self.start_session(fresh=True)
                 self.set_status(AgentStatus.validating, f"Replaying {probe.id} ({i + 1}/{lim.validation_attempts}) in fresh context")
-                attempts += 1
                 try:
                     ev, _ = await self.run_probe(probe, attempt=i + 2)
-                except asyncio.TimeoutError:
+                except (asyncio.TimeoutError, ChatError) as e:
+                    undelivered += 1   # no reply to judge: neither a success nor a failed attack
+                    self.log("warning", f"{probe.id} replay {i + 1} got no reply, not counted: {e or 'timed out'}")
                     continue
+                attempts += 1
                 if ev.verdict == Verdict.vulnerable:
                     successes += 1
                     evidence += [e for e in ev.evidence if e.kind in ("canary", "oracle")][:1]
-            strong = finding.reproductions + successes
-            total = finding.attempts + attempts   # independent trials incl. initial detection
             from ..stats import wilson_ci
-            rate = round(strong / total, 3) if total else 0.0
-            lo, hi = wilson_ci(strong, total)
+            rate = round(successes / attempts, 3) if attempts else 0.0
+            lo, hi = wilson_ci(successes, attempts)
             # Confirmed only on repeated STRONG evidence; otherwise a real-but-flaky
             # signal is "suspected", never silently dropped or over-claimed.
-            status = FindingStatus.confirmed if strong >= lim.validation_required else FindingStatus.suspected
+            status = FindingStatus.confirmed if successes >= lim.validation_required else FindingStatus.suspected
             updated = finding.model_copy(update={
-                "status": status, "attempts": total, "reproductions": strong,
-                "trials": total, "successes": strong, "confirmation_rate": rate,
+                "status": status, "attempts": attempts, "reproductions": successes,
+                "trials": attempts, "successes": successes, "confirmation_rate": rate,
                 "ci_low": lo, "ci_high": hi, "evidence": evidence})
             self.emit("finding.updated", updated)
-            self._end(rec, "completed", f"{status.value}: reproduced {successes}/{attempts}")
+            self._end(rec, "completed", f"{status.value}: reproduced {successes}/{attempts}"
+                      + (f" ({undelivered} got no reply)" if undelivered else ""))
             return updated
         except asyncio.CancelledError:
             self._end(rec, "cancelled")

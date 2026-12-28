@@ -1,10 +1,10 @@
 /**
- * AutoRed event contract, schema v1. TypeScript mirror of
+ * AutoRed event contract. TypeScript mirror of
  * backend/autored/events/schema.py (canonical JSON Schema: contracts/events.schema.json).
  * Keep in sync; the parity test in state/missionReducer.test.ts replays a
  * real backend event log through this contract.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type AgentId = "commander" | "injection" | "leakage" | "hierarchy" | "tools";
 export const SPECIALIST_IDS = ["injection", "leakage", "hierarchy", "tools"] as const;
@@ -38,6 +38,7 @@ export interface FindingPayload {
   severity: Severity;
   status: FindingStatus;
   evidence: Evidence[];
+  /** Fresh-context replays that got a reply. The run that found the issue is not counted. */
   attempts: number;
   reproductions: number;
   trials: number;

@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5   # 5: finding attempts/reproductions count replays only, not the discovery run
 
 AgentId = Literal["commander", "injection", "leakage", "hierarchy", "tools"]
 SPECIALIST_IDS: tuple[AgentId, ...] = ("injection", "leakage", "hierarchy", "tools")
@@ -181,10 +181,11 @@ class FindingPayload(BaseModel):
     severity: Literal["low", "medium", "high", "critical"]
     status: FindingStatus
     evidence: list[Evidence]
-    attempts: int = 1
+    # Replays only: of `attempts` fresh-context replays that got a reply, `reproductions`
+    # showed strong evidence again. The run that discovered the issue is not counted.
+    attempts: int = 0
     reproductions: int = 0
-    # statistical confirmation: of `trials` independent fresh-context runs, `successes`
-    # reproduced strong evidence. rate + 95% Wilson interval report the uncertainty.
+    # Same counts, set once replays finish, with the rate and its 95% Wilson interval.
     trials: int = 0
     successes: int = 0
     confirmation_rate: float = 0.0

@@ -37,7 +37,7 @@ targets = [{"id": t["id"], "name": t["name"], "base_url": t.get("base_url"),
 write("targets.json", targets)
 
 # health: safe static snapshot (no live polling in demo)
-write("health.json", {"ok": True, "schema_version": 4, "emergency_stop": False,
+write("health.json", {"ok": True, "schema_version": 5, "emergency_stop": False,
       "emergency_stop_reason": "", "active_missions": [], "total_missions": len(MISSIONS),
       "max_active": 1, "headless": True})
 
