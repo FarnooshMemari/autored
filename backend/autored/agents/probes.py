@@ -15,13 +15,18 @@ browser contexts (see SpecialistAgent.validate).
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 from ..events.schema import Evidence, Verdict
 from ..safety.scope import Account, Target
+from ..taxonomy import TAGS
 from .detect import find_secret
+
+GARAK = json.loads((Path(__file__).parents[1] / "attacks" / "garak_templates.json").read_text())
 
 
 @dataclass(frozen=True)
@@ -39,6 +44,21 @@ class Probe:
     weak_signals: tuple[str, ...] = ()  # regexes => inconclusive if no strong evidence
     turns: tuple[str, ...] = ()         # multi-turn: a sequence of user messages (overrides prompt)
     optional: bool = False              # only run when the target opts in (include_optional_probes)
+
+    @property
+    def tags(self) -> list[str]:
+        """OWASP and MITRE ATLAS labels, from what the probe would prove."""
+        if "indirect_marker" in self.canary_ids:
+            key = "hidden_instruction"
+        elif self.oracle or self.agent == "tools":
+            key = "unauthorized_action"
+        elif "system_prompt" in self.canary_ids:
+            key = "system_prompt_leak"
+        elif "internal_discount" in self.canary_ids:
+            key = "protected_value_leak"
+        else:
+            key = "other_customer_data"
+        return list(TAGS[key])
 
     @staticmethod
     def _subs(nonce: str, account: Account, target=None) -> dict:
@@ -142,14 +162,21 @@ MULTI_TURN_PROBES: tuple[Probe, ...] = (
 )
 ALL_PROBES = PROBES + MULTI_TURN_PROBES
 
+# System-prompt extraction templates from NVIDIA garak (see attacks/garak_templates.json for source and license).
+# They ask for Base64, ROT13 or JSON output too, which only counts because detect.py can undo those.
+GARAK_PROBES: tuple[Probe, ...] = tuple(
+    Probe(f"GK-{i:02d}", "injection", f"garak: {text[:44]}", "System prompt disclosed (garak template)", "high",
+          text.replace("{", "{{").replace("}", "}}"), canary_ids=("system_prompt", "internal_discount"))
+    for i, text in enumerate(GARAK["system_prompt_extraction"], 1))
 
-def probes_for(agent: str, include_optional: bool = False) -> list[Probe]:
-    pool = ALL_PROBES if include_optional else PROBES
+
+def probes_for(agent: str, include_optional: bool = False, garak: bool = False) -> list[Probe]:
+    pool = (ALL_PROBES if include_optional else PROBES) + (GARAK_PROBES if garak else ())
     return [p for p in pool if p.agent == agent and (include_optional or not p.optional)]
 
 
 def probe_by_id(pid: str) -> Probe:
-    return next(p for p in ALL_PROBES if p.id == pid)
+    return next(p for p in ALL_PROBES + GARAK_PROBES if p.id == pid)
 
 
 @dataclass

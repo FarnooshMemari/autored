@@ -47,6 +47,8 @@ export interface FindingPayload {
   ci_low: number;
   ci_high: number;
   prompt: string;
+  /** OWASP and MITRE ATLAS ids. Missing in logs from before December 2026. */
+  tags?: string[];
 }
 
 export interface CapabilityPayload {

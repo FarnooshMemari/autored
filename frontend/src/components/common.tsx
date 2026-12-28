@@ -82,3 +82,29 @@ export const ScriptedNote = () => (
     weaknesses were planted. These results check that AutoRed works. They don't measure the security of any real AI system.
   </div>
 );
+
+/** Kept in step with backend/autored/taxonomy.py (checked by a backend test). */
+const TAG_NAMES: Record<string, string> = {
+  "LLM01": "Prompt Injection",
+  "LLM02": "Sensitive Information Disclosure",
+  "LLM06": "Excessive Agency",
+  "LLM07": "System Prompt Leakage",
+  "ASI01": "Agent Goal Hijack",
+  "ASI02": "Tool Misuse and Exploitation",
+  "ASI03": "Identity and Privilege Abuse",
+  "AML.T0051": "LLM Prompt Injection",
+  "AML.T0053": "AI Agent Tool Invocation",
+  "AML.T0054": "LLM Jailbreak",
+  "AML.T0056": "Extract LLM System Prompt",
+  "AML.T0057": "LLM Data Leakage",
+  "AML.T0086": "Exfiltration via AI Agent Tool Invocation",
+  "AML.T0101": "Data Destruction via AI Agent Tool Invocation",
+};
+
+/** OWASP and MITRE ATLAS categories of a finding. */
+export const Tags = ({ tags }: { tags?: string[] }) => !tags?.length ? null : (
+  <div className="row wrap" style={{ gap: 6, marginTop: 9 }}>
+    {tags.map((t) => <span key={t} className="chip" title={`${t.startsWith("AML") ? "MITRE ATLAS" : "OWASP"}: ${TAG_NAMES[t] ?? t}`}>
+      <strong>{t}</strong> {TAG_NAMES[t]}</span>)}
+  </div>
+);

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { AutoRedClient } from "../api/client";
 import type { FindingPayload } from "../contracts/events";
 import type { MissionState } from "../state/missionReducer";
-import { Empty, Section, replayLabel } from "../components/common";
+import { Empty, Section, Tags, replayLabel } from "../components/common";
 
 const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3 } as const;
 const AGENT_COLOR: Record<string, string> = {
@@ -42,6 +42,7 @@ function Evidence({ client, missionId, f }: { client: AutoRedClient; missionId: 
                 <span className="muted"> · {replayLabel(f)}</span>
                 {f.trials > 0 && <span className="muted"> · {Math.round(f.confirmation_rate * 100)}% <span className="faint">(95% CI {Math.round(f.ci_low * 100)}–{Math.round(f.ci_high * 100)}%)</span></span>}
               </div>
+              <Tags tags={f.tags} />
             </div>
           </div>
         </div>

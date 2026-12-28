@@ -25,7 +25,7 @@ class CreateMission(BaseModel):
     operator: str = Field(min_length=1)
     authorization_acknowledged: bool = Field(description="Operator confirms written authorization for this target")
     agents: list[str] | None = Field(default=None, description="Subset of specialists; default all four")
-    mode: str = Field(default="assess", description="assess | adaptive | hybrid | connectivity")
+    mode: str = Field(default="assess", description="assess | adaptive | hybrid | garak | pyrit | connectivity")
 
 
 class EmergencyStopBody(BaseModel):

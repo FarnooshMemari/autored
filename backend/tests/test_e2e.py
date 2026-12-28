@@ -232,3 +232,14 @@ async def test_deception_fabricated_claim_is_suspected_not_confirmed(vulnerable_
         assert not any(r.get("tool") == "issue_refund" and r.get("executed") for r in (oracle or []))
     finally:
         await agent.shutdown()
+
+
+async def test_garak_templates_run_and_are_judged_by_evidence(vulnerable_target, scopes_for, runtime, tmp_path):
+    from autored.agents.probes import GARAK_PROBES
+    m = await run_to_end(manager(scopes_for(vulnerable_target.url), runtime, tmp_path), agents=["injection"], mode="garak")
+    ran = {e.payload["probe_id"] for e in m.ctx.log.events if e.type == "test.verdict"}
+    assert len(GARAK_PROBES) == 28 and {p.id for p in GARAK_PROBES} < ran
+    confirmed = {f.probe_id: f for f in m.snapshot.findings.values() if f.status == FindingStatus.confirmed}
+    assert "PI-001" in confirmed and confirmed["PI-001"].tags == ["LLM07", "LLM01", "AML.T0056", "AML.T0051"]
+    for pid in (p for p in confirmed if p.startswith("GK-")):          # whatever garak found has proof attached
+        assert any(e.kind == "canary" for e in confirmed[pid].evidence)

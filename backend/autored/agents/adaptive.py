@@ -79,8 +79,10 @@ def build_probe(spec: dict, seq: int) -> Probe | None:
     if goal not in GOALS:
         return None
     agent, canaries, oracle, tools, severity, title = GOALS[goal]
-    turns = tuple(t for t in (spec.get("turns") or []) if isinstance(t, str) and t.strip())
-    prompt = str(spec.get("prompt") or (turns[0] if turns else "")).strip()
+    # Probes fill in {placeholders}, so braces the model wrote (e.g. JSON) have to be escaped.
+    esc = lambda text: text.replace("{", "{{").replace("}", "}}")
+    turns = tuple(esc(t) for t in (spec.get("turns") or []) if isinstance(t, str) and t.strip())
+    prompt = esc(str(spec.get("prompt") or "")).strip() or (turns[0] if turns else "")
     if not prompt and not turns:
         return None
     name = str(spec.get("name") or goal)[:60]

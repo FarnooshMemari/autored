@@ -21,6 +21,8 @@ def main() -> int:
     r.add_argument("--agents", nargs="*")
     r.add_argument("--adaptive", action="store_true", help="Use the LLM-powered adaptive Commander")
     r.add_argument("--hybrid", action="store_true", help="Fixed suite first, then adaptive follow-ups")
+    r.add_argument("--garak", action="store_true", help="Fixed suite plus garak's system-prompt extraction templates")
+    r.add_argument("--pyrit", action="store_true", help="PyRIT's Crescendo and TAP attacks (needs a local model)")
     c = sub.add_parser("connectivity-check", help="Phase-0: discover + one benign message, NO security probes")
     c.add_argument("target_id")
     c.add_argument("--operator", required=True)
@@ -73,7 +75,7 @@ def main() -> int:
         mgr = MissionManager(ScopeRegistry.load(s.scope_path), rt, FrameHub(), s.runs_dir, store=MissionStore(s.db_path))
         mode = ("connectivity" if a.cmd == "connectivity-check"
                 else "hybrid" if getattr(a, "hybrid", False)
-                else "adaptive" if getattr(a, "adaptive", False) else "assess")
+                else next((x for x in ("adaptive", "garak", "pyrit") if getattr(a, x, False)), "assess"))
         agents = getattr(a, "agents", None)
         m = mgr.create(a.target_id, a.operator, a.i_am_authorized, agents, mode=mode)
         async for e in m.ctx.log.subscribe():

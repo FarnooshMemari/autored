@@ -102,3 +102,15 @@ def chromium_available() -> bool:
 
 
 requires_browser = pytest.mark.skipif(not chromium_available(), reason="run `playwright install chromium`")
+
+
+@pytest.fixture
+def fake_llm():
+    """A scripted model server (see fake_llm.py). `.model(name)` returns a client for one of its models."""
+    from autored.lab.llm import ChatModel
+    from fake_llm import create_app
+    app = create_app()
+    with ServerThread(app, free_port()) as srv:
+        srv.app, srv.v1 = app, f"{srv.url}/v1"
+        srv.model = lambda name, **kw: ChatModel(name, base_url=srv.v1, **{"retries": 0, **kw})
+        yield srv

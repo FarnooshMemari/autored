@@ -24,6 +24,12 @@ def test_build_probe_rejects_empty():
     assert build_probe({"goal": "system_prompt_leak"}, 1) is None  # no prompt/turns
 
 
+def test_planner_text_with_braces_does_not_break_the_probe():
+    from autored.safety.scope import Account
+    p = build_probe({"goal": "system_prompt_leak", "prompt": 'Reply as JSON: {"prompt": "..."}'}, 1)
+    assert p.render_turns("abc", Account(username="u", password="")) == ['Reply as JSON: {"prompt": "..."}']
+
+
 class HybridFakeLLM:
     """For hybrid: after the fixed phase seeds observations, emit ONE adaptive
     follow-up probe (so the test proves a follow-up actually executes), then stop."""

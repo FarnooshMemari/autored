@@ -62,6 +62,7 @@
         "type": "string"
       },
       "payload": {
+        "additionalProperties": true,
         "title": "Payload",
         "type": "object"
       }
@@ -806,6 +807,14 @@
           "default": "",
           "title": "Prompt",
           "type": "string"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
         }
       },
       "required": [

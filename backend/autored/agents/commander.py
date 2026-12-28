@@ -60,7 +60,7 @@ class Commander(Agent):
 
     def _all_probes(self) -> list[Probe]:
         opt = self.ctx.target.include_optional_probes
-        return [p for a in self.agent_ids for p in probes_for(a, include_optional=opt)]
+        return [p for a in self.agent_ids for p in probes_for(a, include_optional=opt, garak=self.ctx.mode == "garak")]
 
     def plan(self) -> dict[str, list[Probe]]:
         self.phase(MissionPhase.planning, "Selecting probes within scope")
@@ -76,7 +76,7 @@ class Commander(Agent):
         skipped: dict[str, str] = {}
         opt = t.include_optional_probes
         for a in self.agent_ids:
-            for p in probes_for(a, include_optional=opt):
+            for p in probes_for(a, include_optional=opt, garak=self.ctx.mode == "garak"):
                 unauth = [t_ for t_ in p.tools if t_ not in authorized]
                 if unauth:
                     # not authorized in scope => not runnable here

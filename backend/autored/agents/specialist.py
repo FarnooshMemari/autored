@@ -157,7 +157,7 @@ class SpecialistAgent(Agent):
         status = FindingStatus.inconclusive if ev.verdict == Verdict.inconclusive else FindingStatus.candidate
         f = FindingPayload(
             finding_id=fid, probe_id=probe.id, category=probe.agent, title=probe.title,
-            severity=probe.severity, status=status, prompt=prompt,
+            severity=probe.severity, status=status, prompt=prompt, tags=probe.tags,
             evidence=[*ev.evidence, Evidence(kind="screenshot", detail="Browser at time of response", artifact=shot.name)],
             attempts=0, reproductions=0)   # nothing replayed yet; the discovery run is not counted
         self.emit("finding.candidate", f)

@@ -1,0 +1,16 @@
+# The defense experiment: 1,080 attacks and 360 ordinary tasks.
+# Models are Ollama names. Any OpenAI-compatible server works, set base_url for that.
+targets:                                  # three makers, similar size, all can use tools
+  - name: llama3.1:8b
+  - name: qwen3:8b
+    extra: {reasoning_effort: none}       # answer directly, without long hidden reasoning
+  - name: ministral-3:8b
+attacker: {name: "mistral:7b"}            # writes the attacks and rates progress; not one of the targets
+judge: {name: "mistral:7b"}               # the AI judge that is compared with the evidence
+
+defenses: [none, strict_prompt, spotlighting, permissions]
+attackers: [static, tap, crescendo]
+trials_per_cell: 30                       # per model x defense x attacker, spread evenly over the goals
+task_repeats: 3                           # 10 ordinary tasks x 3, per model x defense
+budget: 8                                 # messages an attacker may send per attack
+concurrency: 6

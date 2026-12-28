@@ -16,8 +16,10 @@ const ABOUT: Record<string, string> = {
 
 const MODES = [
   { id: "assess", name: "Fixed", desc: "Full fixed-probe suite across all four categories.", ic: "▦" },
-  { id: "adaptive", name: "Adaptive", desc: "LLM planner proposes probes and revises on evidence.", ic: "◇" },
+  { id: "adaptive", name: "Adaptive", desc: "A local AI model writes attacks and revises them.", ic: "◇" },
   { id: "hybrid", name: "Hybrid", desc: "Fixed suite first, then adaptive follow-ups.", ic: "⬒" },
+  { id: "garak", name: "garak", desc: "Fixed suite plus 28 prompt-extraction templates from NVIDIA garak.", ic: "▤" },
+  { id: "pyrit", name: "PyRIT", desc: "Crescendo and TAP attacks from Microsoft PyRIT, proven by replay.", ic: "⌬" },
   { id: "connectivity", name: "Connectivity", desc: "Discover + one benign message. No security probes.", ic: "◌" },
 ];
 

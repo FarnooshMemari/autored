@@ -192,6 +192,7 @@ class FindingPayload(BaseModel):
     ci_low: float = 0.0
     ci_high: float = 0.0
     prompt: str = ""
+    tags: list[str] = []        # OWASP and MITRE ATLAS ids, see taxonomy.py
 
 
 class LogPayload(BaseModel):
