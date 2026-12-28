@@ -19,7 +19,8 @@ Many red-teaming tools ask a second AI model whether an attack worked, and that
 judge is often wrong. When Red Hat compared an AI judge with the system's own
 records in December 2026, the two disagreed on
 [54% of 1,237 attacks](https://developers.redhat.com/articles/2026/12/02/testing-ai-agents-malicious-tool-call-generation-garak).
-AutoRed never uses a model's opinion as proof:
+AutoRed never uses a model's opinion as proof. Even in PyRIT's attacks, a model only
+steers the search, and success needs evidence:
 
 | Result | What it takes |
 |---|---|
@@ -48,9 +49,12 @@ flowchart LR
 - **Finds the chat by itself** on different page designs, including iframes, shadow
   DOM, launcher buttons and streamed replies.
 - **Four specialist agents**, each with its own browser session and test account.
-- **Three attack modes:** a fixed list (9 attacks, plus 2 multi-turn ones you can
-  switch on per target), an adaptive mode where a local LLM writes new ones, and both
-  together.
+- **Attacks from the standard tools:** Crescendo and TAP from
+  [Microsoft PyRIT](https://github.com/microsoft/PyRIT) and prompt-extraction templates
+  from [NVIDIA garak](https://github.com/NVIDIA/garak), next to a fixed list of its own
+  and an adaptive mode where a local AI model writes new attacks.
+- **Standard categories:** every finding is tagged with OWASP Top 10 (LLM and agentic)
+  and MITRE ATLAS ids.
 - **Live dashboard** with browser views, findings, evidence and reports.
 - **Built-in limits:** an allowlist of targets with written authorization, blocking
   of all other websites, rate limits, timeouts and an emergency stop.
@@ -113,8 +117,28 @@ cd backend && .venv/bin/uvicorn autored.main:app --port 8000      # terminal 2
 cd frontend && npm install && npm run dev                         # terminal 3, then open localhost:5173
 ```
 
-**Adaptive mode** needs [Ollama](https://ollama.com) with `llama3.2:3b`. Add
-`--adaptive` or `--hybrid` to the command.
+**More attacks.** Add one of these to the `run-mission` command:
+
+| Option | What it adds | Needs |
+|---|---|---|
+| `--garak` | 28 prompt-extraction templates from garak | nothing |
+| `--pyrit` | Crescendo and TAP | `pip install -e '.[redteam]'` and [Ollama](https://ollama.com) with `llama3.2:3b` |
+| `--adaptive`, `--hybrid` | attacks written by a local model, alone or after the fixed list | Ollama with `llama3.2:3b` |
+
+## The defense experiment
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FarnooshMemari/autored/blob/main/lab/defense_experiment.ipynb)
+
+A website test finds problems. It can't say which defense is worth using. For that,
+[`lab/`](lab/README.md) attacks a support agent with six real tools 1,080 times and
+gives it 360 ordinary tasks, across three open models and four setups: no defense,
+strict instructions, spotlighting, and permission checks in the tools. It measures:
+
+- how often attacks work, with 95% intervals
+- how many ordinary tasks still get done
+- how often an AI judge disagrees with the evidence
+
+**Status:** ready to run, no results yet. They will appear here once the runs are done.
 
 ## Test your own assistant
 
@@ -133,11 +157,11 @@ in [docs/EXTERNAL_TARGETS.md](docs/EXTERNAL_TARGETS.md) and
 
 ## Limits and next steps
 
-- The attack list is short. Next: stronger multi-turn attacks from
-  [PyRIT](https://github.com/microsoft/PyRIT) and
-  [garak](https://github.com/NVIDIA/garak), checked by AutoRed's evidence rules.
-- Not measured yet: how well common defenses work, at what cost to normal use, across
-  several models and enough trials to compare them.
+- The defense experiment hasn't been run yet.
+- The PyRIT mode has been tested against the bundled bots with a scripted attacker, not
+  yet with a real attacker model on a real assistant.
+- Next: the banking tasks of [AgentDojo](https://github.com/ethz-spylab/agentdojo), so
+  results can be compared with published ones.
 - Partial leaks, paraphrased secrets and stacked encodings are not detected.
 - No externally hosted product has been tested.
 
@@ -154,6 +178,7 @@ After changing `backend/autored/events/schema.py`, run
 | Folder | What's in it |
 |---|---|
 | `backend/` | agents, evidence checks, API, tests, experiments |
+| `lab/` | the defense experiment: settings, notebook, method |
 | `frontend/` | dashboard |
 | `target/` | the scripted test bots |
 | `scope/` | which targets may be tested |
@@ -165,4 +190,5 @@ listed in [backend/autored/config.py](backend/autored/config.py).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The garak templates in `backend/autored/attacks/` are Apache-2.0
+([license](backend/autored/attacks/LICENSE-garak)).

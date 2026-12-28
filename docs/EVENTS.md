@@ -2,7 +2,8 @@
 
 Canonical: `contracts/events.schema.json` (generated). TypeScript: `frontend/src/contracts/events.ts`.
 Schema version: **5** (`v` on every event). Since version 5, `attempts` and `reproductions` on a finding count
-replays only. Older logs also counted the run that found the issue.
+replays only. Older logs also counted the run that found the issue. Findings also carry `tags`
+(OWASP and MITRE ATLAS ids).
 
 ## Envelope
 

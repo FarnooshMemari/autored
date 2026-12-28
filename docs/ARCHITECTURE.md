@@ -35,6 +35,9 @@ Each context ──► CDP screencast ──► FrameHub ──► /ws/.../frame
 | **Event log is the single source of truth** | REST snapshot and the UI reducer are both pure folds over the same events; a parity test replays a real run through both. Reconnects resume with `since=seq`; no gaps, no duplicates. | – |
 | **Frames off the JSON stream** | Screencast JPEGs over a separate binary WS, latest-frame-wins with a 2-slot queue. Slow viewers can't backpressure agents or bloat the event log. | yes |
 | **Plain asyncio orchestration (not LangGraph yet)** | Planning is deterministic in this slice; the hard problems are cancellation, timeouts and fan-out, which asyncio handles natively. Commander phases map 1:1 to graph nodes, so moving to a graph framework later would be a refactor, not a rewrite. | yes |
+| **PyRIT finds, AutoRed proves** | PyRIT's own scorers ask a model whether an attack worked. AutoRed caps a model's rating below the success threshold, so it can steer the search but never end it. A conversation that produced evidence becomes a normal probe and is replayed in fresh contexts. | yes |
+| **garak as data, not as a dependency** | garak and PyRIT need different versions of the `openai` package. AutoRed only needs garak's templates, so `scripts/import_garak_templates.py` copies them from a fixed version. | yes |
+| **A lab next to the browser** | Comparing defenses takes hundreds of runs. A browser adds minutes and noise to each one, so `autored.lab` talks to the model directly. It uses the same leak detector and the same rule that only evidence counts. | yes |
 | **Rule-based test target** | Deterministic, offline and free, so CI can assert exact outcomes, with a hardened twin for false-positive checks. AutoRed knows nothing target-specific beyond the scope file. | yes |
 | **In-memory mission registry + JSONL persistence** | Enough for a single-node slice. Move to Postgres/Redis when multi-node is needed (M5). | yes |
 
