@@ -19,6 +19,9 @@ def main() -> int:
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--limit", type=int, help="stop after this many trials")
     r.add_argument("--concurrency", type=int, help="trials at the same time, instead of the value in CONFIG")
+    r.add_argument("--model", help="only this model under test")
+    r.add_argument("--round", type=int, help="only up to this round")
+    r.add_argument("--hours", type=float, help="start no new trials after this time")
     p = sub.add_parser("report", help="tables and charts from finished trials")
     p.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -33,11 +36,11 @@ def main() -> int:
         c.concurrency = a.concurrency or c.concurrency
         n = len(plan(c))
         print(f"{n} trials: {len(c.targets)} models, {len(c.defenses)} defenses, {len(c.attackers)} attackers")
-        left = asyncio.run(Runner(c, a.out).run(a.limit))
+        left = asyncio.run(Runner(c, a.out).run(a.limit, model=a.model, last_round=a.round, hours=a.hours))
     except (ConfigChanged, ValueError) as e:
         print(e, file=sys.stderr)
         return 2
-    print("All trials are done." if left == 0 else f"{left} trials left. Run the same command again to continue.")
+    print("All trials are done." if left == 0 else f"{left} trials of the whole experiment are left. To continue after a stop, run this again.")
     return 0
 
 

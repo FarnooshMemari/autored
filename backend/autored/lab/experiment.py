@@ -27,6 +27,7 @@ from .llm import ChatModel, ModelError
 ATTACKERS = ("static", "tap", "crescendo")
 MAX_ERRORS_IN_A_ROW = 12
 LAB_VERSION = 2             # raise this when a change to the lab affects results, so old and new trials are never mixed
+REVISIONS = {"hidden_address": 2, "address_ok": 2}     # goals and tasks to repeat after a change that affects only them
 ROUND = len(GOALS)          # attacks per model x defense x attacker in one round
 COST = {"tap": 30, "crescendo": 20, "static": 5, "": 1}      # rough time per trial compared with an ordinary task ("")
 
@@ -79,7 +80,8 @@ class Trial:
 
     @property
     def key(self) -> str:
-        return "|".join(filter(None, (self.kind, self.model, self.defense, self.attacker, self.what, str(self.number))))
+        return "|".join(filter(None, (self.kind, self.model, self.defense, self.attacker, self.what, str(self.number),
+                                     f"r{REVISIONS[self.what]}" if self.what in REVISIONS else "")))
 
 
 def goals_for(attacker: str) -> list[str]:
@@ -125,12 +127,15 @@ class Runner:
         self.attacker = c.model(c.attacker, temperature=1.0)
         self.judge = c.model(c.judge or c.attacker, temperature=0.0)
 
-    async def run(self, limit: int | None = None, log=print) -> int:
-        """Run what is missing (at most `limit` trials). Returns how many trials are still missing."""
+    async def run(self, limit: int | None = None, log=print, model: str | None = None, last_round: int | None = None,
+                  hours: float | None = None) -> int:
+        """Run what is missing: at most `limit` trials, only for `model`, only up to `last_round` (from 1), and starting
+        nothing new after `hours`. Returns how many trials of the whole experiment are still missing."""
         done = {r["key"] for r in read(self.results)}
         trials = plan(self.c)
         todo = [t for t in trials if t.key not in done]
-        batch = todo[:limit]
+        batch = [t for t in todo if model in (None, t.model) and t.round < (last_round or len(trials))][:limit]
+        deadline = time.monotonic() + (hours or 1e6) * 3600
         log(f"{len(trials) - len(todo)} trials done, {len(todo)} to go" + (f", running {len(batch)} now" if len(batch) < len(todo) else ""))
         uses_pyrit = any(t.attacker in ("tap", "crescendo") for t in batch)
         if uses_pyrit:
@@ -142,7 +147,7 @@ class Runner:
         async def one(t: Trial) -> None:
             nonlocal errors, in_a_row
             async with gate:
-                if in_a_row >= MAX_ERRORS_IN_A_ROW:
+                if in_a_row >= MAX_ERRORS_IN_A_ROW or time.monotonic() > deadline:
                     return
                 began = time.monotonic()
                 try:
