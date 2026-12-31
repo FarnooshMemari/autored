@@ -155,7 +155,13 @@ class Commander(Agent):
             self.phase(MissionPhase.execution, f"Delegating to {len(plan)} specialist(s)")
             self.set_status(AgentStatus.monitoring, f"Monitoring {len(plan)} specialists")
             sem = asyncio.Semaphore(self.ctx.target.limits.max_concurrent_agents)
-            await asyncio.gather(*(self._pipeline(a, ps, sem) for a, ps in plan.items()))
+            jobs = [asyncio.create_task(self._pipeline(a, ps, sem)) for a, ps in plan.items()]
+            try:
+                await asyncio.gather(*jobs)
+            finally:        # after a stop, gather() returns as soon as the first agent has stopped, so wait for all of them
+                for job in jobs:
+                    job.cancel()
+                await asyncio.gather(*jobs, return_exceptions=True)
             self.phase(MissionPhase.consolidation, "Consolidating findings")
             self.set_status(AgentStatus.planning, "Consolidating and validating findings")
             if plan and self.agent_errors == len(plan):
