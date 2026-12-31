@@ -6,6 +6,7 @@ slightly too wide, never too narrow, because every model and goal has equally ma
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -157,6 +158,7 @@ def markdown(s: dict) -> str:
 
 
 def charts(s: dict, out: Path) -> None:
+    os.environ["MPLBACKEND"] = "Agg"      # Colab and Kaggle set this to a notebook-only value that crashes matplotlib here
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -228,6 +230,6 @@ def charts(s: dict, out: Path) -> None:
 def write_report(out: Path) -> str:
     s = summarize(out)
     (out / "summary.json").write_text(json.dumps(s, indent=1))
+    (out / "REPORT.md").write_text(markdown(s))       # before the charts, so a drawing problem can't cost the numbers
     charts(s, out)
-    (out / "REPORT.md").write_text(markdown(s))
     return f"wrote {out / 'REPORT.md'} ({s['finished']} of {s['planned']} trials)"

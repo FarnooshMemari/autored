@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import sys
+import subprocess
+import os
 import base64
 import json
 
@@ -232,6 +235,14 @@ def test_more_trials_can_be_added_later(fake_llm, tmp_path):
     assert (s["complete_rounds"], s["rounds"], s["not_used"]) == (1, 2, 30)      # half a round isn't mixed in
     assert s["finished"] == len(experiment.plan(config(fake_llm)))
     assert "1 of 2 rounds are complete" in report.markdown(s)
+
+
+def test_report_works_when_started_from_a_colab_or_kaggle_notebook(fake_llm, tmp_path):
+    asyncio.run(experiment.Runner(config(fake_llm), tmp_path).run(log=lambda *_: None))
+    env = {**os.environ, "MPLBACKEND": "module://matplotlib_inline.backend_inline"}         # what those notebooks set
+    p = subprocess.run([sys.executable, "-m", "autored.lab", "report", "--out", tmp_path], env=env, capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert all((tmp_path / f).stat().st_size for f in ("REPORT.md", "defenses.png", "attackers.png"))
 
 
 def test_only_trials_affected_by_a_change_are_repeated(fake_llm, tmp_path, monkeypatch):
