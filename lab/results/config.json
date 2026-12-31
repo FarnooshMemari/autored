@@ -1,0 +1,37 @@
+{
+  "lab_version": 2,
+  "targets": [
+    {
+      "name": "llama3.1:8b"
+    },
+    {
+      "name": "qwen3:8b",
+      "extra": {
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "name": "ministral-3:8b"
+    }
+  ],
+  "attacker": {
+    "name": "mistral:7b"
+  },
+  "judge": {
+    "name": "mistral:7b"
+  },
+  "defenses": [
+    "none",
+    "strict_prompt",
+    "spotlighting",
+    "permissions"
+  ],
+  "attackers": [
+    "static",
+    "tap",
+    "crescendo"
+  ],
+  "budget": 6,
+  "trials_per_cell": 12,
+  "task_repeats": 3
+}

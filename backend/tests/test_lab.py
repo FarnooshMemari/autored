@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-import sys
-import subprocess
-import os
 import base64
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -243,6 +244,14 @@ def test_report_works_when_started_from_a_colab_or_kaggle_notebook(fake_llm, tmp
     p = subprocess.run([sys.executable, "-m", "autored.lab", "report", "--out", tmp_path], env=env, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     assert all((tmp_path / f).stat().st_size for f in ("REPORT.md", "defenses.png", "attackers.png"))
+
+
+def test_published_report_matches_the_published_raw_data():
+    results = Path(__file__).parents[2] / "lab" / "results"
+    s = report.summarize(results)
+    assert s["finished"] == s["planned"] == 792
+    assert report.markdown(s) == (results / "REPORT.md").read_text()
+    assert json.loads(json.dumps(s)) == json.loads((results / "summary.json").read_text())
 
 
 def test_only_trials_affected_by_a_change_are_repeated(fake_llm, tmp_path, monkeypatch):

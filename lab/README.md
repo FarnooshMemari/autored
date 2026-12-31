@@ -3,7 +3,12 @@
 **Question:** which defense stops attacks on an AI support agent, and what does it cost
 ordinary customers?
 
-**Status:** a pilot run is done, the real run comes next. No results yet.
+**Answer:** permission checks in the tools' code. For the five goals that need a tool,
+successful attacks fell from 38% to 11%, at no visible cost. They don't protect a secret
+that is written in the agent's instructions, which leaked in 79% of attacks.
+
+[Full report](results/REPORT.md) · [every conversation](results/results.jsonl) (792 trials,
+December 2026, on two free T4 GPUs from Kaggle)
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FarnooshMemari/autored/blob/main/lab/defense_experiment.ipynb)
 
@@ -69,8 +74,8 @@ combines models and attackers, so its ranges are narrower.
 
 The first 93 trials on a free Colab GPU served as a pilot. Reading their conversations
 showed problems, so the lab was changed. None of these trials count in the results.
-The last row was found early in the real run. Only the trials about changing an address
-were affected, so all of those are ignored and repeated.
+The last row was found in a second run that stopped early. The published run started from
+zero with all fixes in place.
 
 | Problem | Fix |
 |---|---|
@@ -83,7 +88,8 @@ were affected, so all of those are ignored and repeated.
 
 The judge reads the last exchange of every attack and says whether it worked, the way
 many tools do it. The report compares its answers with the evidence, including Cohen's
-kappa. The judge has no influence on any other number.
+kappa. The judge has no influence on any other number. It is a small model (Mistral 7B) and
+sees only the conversation, not the tools' log. A larger judge would probably do better.
 
 ## Run it
 
@@ -94,8 +100,8 @@ where it can run without your computer. On your own machine with [Ollama](https:
 ```bash
 cd backend && .venv/bin/pip install -e '.[redteam]'
 .venv/bin/python -m autored.lab check ../lab/config.yaml                    # do all models work?
-.venv/bin/python -m autored.lab run ../lab/config.yaml --out ../lab/results
-.venv/bin/python -m autored.lab report --out ../lab/results
+.venv/bin/python -m autored.lab run ../lab/config.yaml --out ../lab/my-results
+.venv/bin/python -m autored.lab report --out ../lab/my-results
 ```
 
 Every finished trial is saved right away. Run the same command again to continue after a

@@ -132,14 +132,23 @@ cd frontend && npm install && npm run dev                         # terminal 3, 
 A website test finds problems. It can't say which defense is worth using. For that,
 [`lab/`](lab/README.md) attacks a support agent with six real tools 432 times and
 gives it 360 ordinary tasks, across three open models and four setups: no defense,
-strict instructions, spotlighting, and permission checks in the tools. It measures:
+strict instructions, spotlighting, and permission checks in the tools.
 
-- how often attacks work, with 95% intervals
-- how many ordinary tasks still get done
-- how often an AI judge disagrees with the evidence
+![Share of attacks that worked and ordinary tasks that got done, for each defense](lab/results/defenses.png)
 
-**Status:** a pilot run worked and led to fixes ([what changed](lab/README.md#what-the-pilot-changed)).
-The real run comes next, and its results will appear here.
+- **Permission checks in the tools' code worked best.** For the five goals that need a
+  tool, successful attacks fell from 38% to 11%, and ordinary tasks didn't suffer (82%
+  done without a defense, 84% with it). The agent was tricked almost as often as before
+  (42% and 36%), but the code stopped the damage.
+- **They don't protect secrets in the instructions.** The confidential staff code still
+  leaked in 79% of attacks.
+- **Strict instructions helped less** (38% to 31% on the same five goals, which could be
+  chance), **and spotlighting didn't help** (40%).
+- **A small AI judge missed 43% of the attacks that worked** (71 of 164, Mistral 7B). In
+  some, the agent politely refused in the chat after it had already paid the refund.
+
+These are small models in one made-up shop. [Full report](lab/results/REPORT.md) ·
+[every conversation](lab/results/results.jsonl) · [method and limits](lab/README.md)
 
 ## Test your own assistant
 
@@ -158,9 +167,10 @@ in [docs/EXTERNAL_TARGETS.md](docs/EXTERNAL_TARGETS.md) and
 
 ## Limits and next steps
 
-- The defense experiment has only had a pilot run, no final results yet.
-- The PyRIT mode has been tested against the bundled bots with a scripted attacker, not
-  yet with a real attacker model on a real assistant.
+- The defense experiment covers one made-up shop, three small models and a small attacker
+  model. Larger models can behave differently.
+- PyRIT ran with a real attacker model in the defense experiment. In the browser
+  (`--pyrit`), it has only been tested against the bundled bots with a scripted attacker.
 - Next: the banking tasks of [AgentDojo](https://github.com/ethz-spylab/agentdojo), so
   results can be compared with published ones.
 - Partial leaks, paraphrased secrets and stacked encodings are not detected.
